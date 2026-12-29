@@ -1,0 +1,121 @@
+# PlantHub
+
+A private plant hub for your home. It runs on a Raspberry Pi, opens in the browser of any phone in
+your network, and tells you each day which plants to check. The app itself is in German.
+
+- **Check first, then water.** You answer "Gegossen", "Noch feucht" or "war zu trocken", and the
+  interval of that plant adjusts, separately for summer and winter.
+- **14 categories with default values**, from tropical plants to balcony flowers. Editable, and you can add your own.
+- Feeding, repotting, pruning and your own tasks, each with active months. Feeding pauses for new, sick or
+  freshly repotted plants and never appears on dry soil.
+- Places with light estimate and a warning when a plant does not fit.
+- Rain, heat and frost for plants outside (Open-Meteo, no account needed).
+- One daily reminder on iPhone and Android through the free ntfy app.
+- Photo diary, problems and treatments, fertilisers, calendar, holiday watering sheet, undo.
+- Optional: name a plant from a photo with a free Pl@ntNet key.
+
+## Install on the Raspberry Pi
+
+You need Raspberry Pi OS (64-bit) and a terminal on the Pi.
+
+1. Install Docker:
+
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   sudo usermod -aG docker $USER
+   ```
+
+2. Give the Pi the name `planthub`, then restart it:
+
+   ```bash
+   sudo raspi-config nonint do_hostname planthub
+   sudo reboot
+   ```
+
+3. Download and start PlantHub:
+
+   ```bash
+   git clone https://github.com/joelgschwind/PlantHub.git
+   cd PlantHub
+   docker compose up -d --build
+   ```
+
+4. Open **http://planthub.local:8080** on your phone **right away** and choose the household password.
+   Until you do, anyone in your network could set it.
+   If the name does not work, use the Pi's IP address (`hostname -I`), for example `http://192.168.1.50:8080`.
+
+5. Add it to the home screen: on iPhone *Share → Add to Home Screen*, on Android *Menu → Add to Home screen*.
+
+6. In the app, open **Mehr → Einstellungen** and follow the three steps for reminders.
+   Enter your town there if you have plants outside.
+
+PlantHub starts by itself after a power cut. In your router, give the Pi a fixed address.
+
+## Update
+
+```bash
+cd PlantHub
+git pull
+docker compose up -d --build
+```
+
+## Backup and restore
+
+A backup runs every night into the `backup` folder; the last 14 days are kept. That folder is on the same
+disk as the app, so point it to a USB stick or network drive:
+
+```bash
+cp .env.example .env
+nano .env        # set PLANTHUB_BACKUP_DIR=/media/usb/planthub
+docker compose up -d
+```
+
+Make sure the drive is mounted automatically at startup. Otherwise the backups land on the Pi's own disk.
+
+To restore a nightly backup:
+
+```bash
+docker compose stop
+docker compose run --rm planthub python -m app.backup restore /backup/planthub-2027-01-31.db
+docker compose up -d
+```
+
+A file from *Alles herunterladen* (`.zip`) works the same way; copy it into the backup folder first.
+
+**Forgotten password?** This removes only the password, and the app then asks for a new one:
+
+```bash
+docker compose exec planthub python -m app.auth reset
+```
+
+## Privacy and security
+
+- Plants, photos, password and reminder topic stay in the `data` folder on the Pi. Git ignores it.
+- Do not open a port to the internet. For access from outside, use a VPN such as Tailscale.
+- Reminder texts pass through ntfy.sh. The topic works like a password. You can enter your own ntfy server instead.
+- Open-Meteo receives your town's coordinates, and Pl@ntNet only the photos you ask it to identify.
+
+## Code
+
+| File | Purpose |
+| --- | --- |
+| `app/care.py` | Care rules as pure functions |
+| `app/catalog.py` | Categories, common species, tips |
+| `app/services.py` | Everything that changes plant data |
+| `app/main.py` | Web pages |
+| `app/jobs.py` | Reminder, weather, frost alert, backup |
+| `app/online.py` | ntfy, Open-Meteo, Pl@ntNet |
+| `app/db.py` | SQLite tables and migrations |
+
+Python 3.13 with FastAPI, SQLite and server-rendered pages. No build step.
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest
+uvicorn app.main:app --reload --port 8080
+```
+
+Planned next: MQTT sensors (the `readings` table is ready), a wall display view, QR stickers.
+
+Default values and toxicity notes come from common practice and carry no guarantee.

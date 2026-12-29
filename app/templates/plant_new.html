@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Neue Pflanze – PlantHub{% endblock %}
+{% block main %}
+<header class="top"><h1>Neue Pflanze</h1></header>
+<form method="post" enctype="multipart/form-data" class="stack" id="newplant">
+<div class="photobox"><label class="photo"><img id="preview" alt="" hidden><span>Foto aufnehmen oder wählen</span><input type="file" name="photo" id="photo" accept="image/*"></label>
+{% if can_identify %}<button type="button" id="identify" hidden>Pflanze erkennen</button><p id="hint" class="note" hidden>Zum Erkennen wird das Foto an Pl@ntNet geschickt.</p><div id="hits"></div>{% endif %}</div>
+<label>Name<input name="name" id="name" required maxlength="80" placeholder="z. B. Monstera im Wohnzimmer"></label>
+<label>Art, falls bekannt<input name="species" id="species" list="specieslist" autocomplete="off" placeholder="z. B. Monstera"></label>
+<input type="hidden" name="botanical" id="botanical">
+<datalist id="specieslist">{% for s in species %}<option value="{{ s.name }}">{{ s.botanical }}</option>{% endfor %}</datalist>
+<fieldset><legend>Kategorie</legend><p class="note">Füllt Giessen, Licht und Düngen mit passenden Werten.</p>
+<div class="cats">{% for c in categories %}<label class="cat"><input type="radio" name="category_id" value="{{ c.id }}" data-key="{{ c.key or '' }}" required><span><i aria-hidden="true">{{ c.icon }}</i><b>{{ c.name }}</b><small>{{ c.examples }}</small></span></label>{% endfor %}
+<label class="cat"><input type="radio" name="category_id" value="{{ (categories|selectattr('key','equalto','tropisch')|first).id }}" required><span><i aria-hidden="true">❔</i><b>Weiss nicht</b><small>Startet mit mittleren Werten</small></span></label></div></fieldset>
+<label>Platz<select name="place_id">{{ m.place_options(places, None) }}</select>{% if not places %}<small><a href="/plaetze/neu">Zuerst einen Platz anlegen</a> macht den Giessplan genauer.</small>{% endif %}</label>
+<label>Zuletzt gegossen<input type="date" name="last_watered" max="{{ today() }}"><small>Leer lassen, wenn unbekannt. Dann erinnert der Hub heute ans Prüfen.</small></label>
+<details class="panel"><summary>Topf und Herkunft</summary><div class="stack">
+<div class="pair"><label>Topf-Durchmesser in cm<input name="pot_cm" inputmode="decimal"></label><label>Material{{ m.material_select('kunststoff') }}</label></div>
+<label class="tick"><input type="checkbox" name="no_drainage" value="1">Topf hat kein Abflussloch</label>
+<div class="pair"><label>Zuletzt umgetopft<input type="date" name="repotted_on" max="{{ today() }}"></label><label>Neu gekauft am<input type="date" name="acquired_on" max="{{ today() }}"></label></div></div></details>
+<button class="primary">Pflanze anlegen</button></form>
+<script type="application/json" id="speciesdata">{{ species|tojson }}</script>
+{% endblock %}

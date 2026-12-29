@@ -1,0 +1,32 @@
+{% macro thumb(p, size='') %}
+{%- if p.photo %}<img class="thumb {{ size }}" src="/foto/t_{{ p.photo }}" alt="" loading="lazy">{% else %}<span class="thumb {{ size }}" aria-hidden="true">{{ p.icon }}</span>{% endif -%}
+{% endmacro %}
+
+{% macro place_of(p) %}{% if p.place %}{{ p.room ~ ' · ' if p.room }}{{ p.place }}{% else %}ohne Platz{% endif %}{% endmacro %}
+
+{% macro months(name, value, label) %}
+<fieldset class="months"><legend>{{ label }}</legend>
+{% set on = (value or '').split(',') %}
+{% for m in MONTHS %}<label><input type="checkbox" name="{{ name }}" value="{{ loop.index }}"{% if loop.index|string in on or not value %} checked{% endif %}><span>{{ m }}</span></label>{% endfor %}
+</fieldset>
+{% endmacro %}
+
+{% macro post(action, label, cls='', fields={}, confirm='', swap=True) %}
+<form method="post" action="{{ action }}"{% if swap %} data-swap{% endif %}{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>
+{%- for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor -%}
+<button class="{{ cls }}">{{ label }}</button></form>
+{% endmacro %}
+
+{% macro light_select(name, value, empty='') %}
+<select name="{{ name }}">{% if empty %}<option value="">{{ empty }}</option>{% endif %}
+{% for k, v in LIGHT.items() %}<option value="{{ k }}"{% if k == value %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+{% endmacro %}
+
+{% macro place_options(places, current) %}
+<option value="">Noch kein Platz</option>
+{% for pl in places %}<option value="{{ pl.id }}"{% if pl.id == current %} selected{% endif %}>{{ pl.room ~ ' · ' if pl.room }}{{ pl.name }}{{ ' (draussen)' if pl.outdoor }}</option>{% endfor %}
+{% endmacro %}
+
+{% macro material_select(current) %}
+<select name="pot_material">{% for k, v in MATERIALS.items() %}<option value="{{ k }}"{% if k == current %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+{% endmacro %}

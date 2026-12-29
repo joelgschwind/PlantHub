@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Platz – PlantHub{% endblock %}
+{% block main %}
+<header class="top"><p><a href="/plaetze">Zurück</a></p><h1>{{ pl.name if pl else 'Neuer Platz' }}</h1></header>
+<form method="post" action="/plaetze" class="stack" id="placeform"><input type="hidden" name="lid" value="{{ pl.id if pl }}">
+<div class="pair"><label>Raum<input name="room" value="{{ pl.room if pl }}" placeholder="z. B. Wohnzimmer"></label><label>Platz<input name="name" value="{{ pl.name if pl }}" required placeholder="z. B. Fensterbank"></label></div>
+<fieldset class="segment"><legend>Lage</legend><label><input type="radio" name="outdoor" value="0"{% if not pl or not pl.outdoor %} checked{% endif %}><span>Drinnen</span></label><label><input type="radio" name="outdoor" value="1"{% if pl and pl.outdoor %} checked{% endif %}><span>Draussen</span></label></fieldset>
+<label>Himmelsrichtung<select name="window">{% for k, v in WINDOWS.items() %}<option value="{{ k }}"{% if pl and pl.window == k %} selected{% endif %}>{{ v if k != '-' else 'kein Fenster / rundum offen' }}</option>{% endfor %}</select></label>
+<div class="indoor stack"><label>Abstand zum Fenster in cm<input name="distance_cm" inputmode="numeric" value="{{ pl.distance_cm|num if pl }}"></label>
+<label class="tick"><input type="checkbox" name="curtain" value="1"{% if pl and pl.curtain %} checked{% endif %}>Vorhang davor</label>
+<label class="tick"><input type="checkbox" name="heater" value="1"{% if pl and pl.heater %} checked{% endif %}>Heizkörper in der Nähe</label></div>
+<div class="outdoor"><label class="tick"><input type="checkbox" name="covered" value="1"{% if pl and pl.covered %} checked{% endif %}>Regengeschützt, zum Beispiel unter einem Balkon</label></div>
+<label>Licht{{ m.light_select('light', pl.light if pl and not pl.light_auto, 'Automatisch schätzen') }}</label>
+<div class="indoor"><label>Kälteste Temperatur im Winter in °C<input name="min_temp" value="{{ pl.min_temp|num if pl }}"><small>Leer lassen, wenn normal geheizt.</small></label></div>
+<label>Notiz<input name="note" value="{{ pl.note if pl }}"></label>
+<button class="primary">Speichern</button></form>
+{% if pl %}<div class="foot">{{ m.post('/plaetze/%s/loeschen' % pl.id, 'Platz löschen', 'link', {}, 'Diesen Platz löschen?', False) }}</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Kalender – PlantHub{% endblock %}
+{% block main %}
+<header class="top"><h1>Kalender</h1><p>Die nächsten 30 Tage, sofern jedes Mal gegossen wird</p></header>
+{% if not agenda %}<p class="empty">Noch nichts geplant.</p>{% endif %}
+<ol class="agenda">{% for d, x in agenda %}<li><h2>{{ d|weekday }}, {{ d|day }}</h2>
+{% if x.water %}<p><span class="dot water"></span>{% for p in x.water %}<a href="/pflanzen/{{ p.id }}">{{ p.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% for t in x.tasks %}<p><span class="dot"></span>{{ t.title.split(':')[0] }}{% if t.plant %}: <a href="/pflanzen/{{ t.plant.id }}">{{ t.plant.name }}</a>{% endif %}</p>{% endfor %}</li>{% endfor %}</ol>
+{% if plants %}<section><h2>Pflegejahr</h2><p class="note"><span class="key f">D</span> Düngen <span class="key r">T</span> Umtopfen <span class="key c">S</span> Schneiden</p>
+<div class="scroll"><table class="year"><thead><tr><th>Pflanze</th>{% for x in MONTHS %}<th{% if loop.index == today().month %} class="now"{% endif %}>{{ x }}</th>{% endfor %}</tr></thead><tbody>
+{% for p in plants %}<tr><th><a href="/pflanzen/{{ p.id }}">{{ p.name }}</a></th>{% for n in range(1,13) %}{% set s = seasons[p.id] %}<td{% if n == today().month %} class="now"{% endif %}>{% if n in s.get('duengen',[]) %}<span class="key f">D</span>{% endif %}{% if n in s.get('umtopfen',[]) %}<span class="key r">T</span>{% endif %}{% if n in s.get('schneiden',[]) %}<span class="key c">S</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}

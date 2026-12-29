@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block main %}
+<header class="top"><p><a href="/kategorien">Zurück</a></p><h1>{{ 'Kopie von ' if copy }}{{ c.name }}</h1></header>
+<form method="post" action="/kategorien/{{ c.id }}" class="stack">{% if copy %}<input type="hidden" name="copy" value="1">{% endif %}
+<div class="pair"><label>Name<input name="name" value="{{ 'Meine ' if copy }}{{ c.name }}" required></label><label>Symbol<input name="icon" value="{{ c.icon }}"></label></div>
+<label>Beispiele<input name="examples" value="{{ c.examples }}"></label>
+<label>Giessregel<input name="rule" value="{{ c.rule }}" required></label>
+<div class="pair"><label>Sommer, alle … Tage<input name="water_summer" inputmode="decimal" value="{{ c.water_summer|num }}" required></label><label>Winter, alle … Tage<input name="water_winter" inputmode="decimal" value="{{ c.water_winter|num }}" placeholder="leer = Pause"></label></div>
+<div class="pair"><label>Licht mindestens{{ m.light_select('light_min', c.light_min, 'egal') }}</label><label>Licht höchstens{{ m.light_select('light_max', c.light_max, 'egal') }}</label></div>
+<label>Mindesttemperatur in °C<input name="min_temp" value="{{ c.min_temp|num }}"></label>
+<div class="pair"><label>Dünger<input name="feed_text" value="{{ c.feed_text }}"></label><label>Düngen, alle … Tage<input name="feed_days" inputmode="numeric" value="{{ c.feed_days|num }}" placeholder="leer = nie"></label></div>
+{{ m.months('feed_months', c.feed_months, 'Düngen in') }}
+<label>Umtopfen prüfen, alle … Tage<input name="repot_days" inputmode="numeric" value="{{ c.repot_days|num }}" placeholder="leer = nie"></label>
+{{ m.months('repot_months', c.repot_months, 'Umtopfen in') }}
+<fieldset class="months"><legend>Schneiden in (nichts gewählt = nie)</legend>{% for x in MONTHS %}<label><input type="checkbox" name="prune_months" value="{{ loop.index }}"{% if loop.index|string in c.prune_months.split(',') %} checked{% endif %}><span>{{ x }}</span></label>{% endfor %}</fieldset>
+<label>Hinweis<input name="care_note" value="{{ c.care_note }}"></label>
+<button class="primary">{{ 'Eigene Kategorie anlegen' if copy else 'Speichern' }}</button></form>
+{% if not copy %}<div class="answers foot"><a class="button" href="/kategorien/{{ c.id }}?kopie=1">Als Vorlage kopieren</a>{% if not c.key %}{{ m.post('/kategorien/%s/loeschen' % c.id, 'Löschen', 'danger', {}, 'Kategorie löschen?', False) }}{% endif %}</div>{% endif %}
+{% endblock %}

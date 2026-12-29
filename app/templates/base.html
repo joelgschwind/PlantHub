@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}PlantHub{% endblock %}</title>
+<meta name="theme-color" content="#1c5a3c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PlantHub">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/style.css?v={{ version }}">
+<script src="/static/app.js?v={{ version }}" defer></script>
+</head>
+<body>
+<div id="toast" role="status" aria-live="polite">{% if flash %}<p class="toast{{ ' bad' if flash_error }}">{{ flash }}</p>{% endif %}</div>
+<main id="main">{% block main %}{% endblock %}</main>
+{% if nav %}
+<nav class="tabs" aria-label="Hauptmenü">
+  {% set items = [('today','/','Heute','<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>'),
+    ('plants','/pflanzen','Pflanzen','<path d="M12 21v-9M12 12C12 7 8 5 4 5c0 5 3 7 8 7zM12 14c0-4 3-6 8-6 0 4-3 6-8 6z"/>'),
+    ('new','/pflanzen/neu','Neu','<path d="M12 5v14M5 12h14"/>'),
+    ('calendar','/kalender','Kalender','<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'),
+    ('more','/mehr','Mehr','<path d="M5 7h14M5 12h14M5 17h14"/>')] %}
+  {% for key, href, label, icon in items %}
+  <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true">{{ icon|safe }}</svg><span>{{ label }}</span></a>
+  {% endfor %}
+</nav>
+{% endif %}
+</body>
+</html>

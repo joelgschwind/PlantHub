@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Ferien – PlantHub{% endblock %}
+{% block main %}
+<header class="top"><h1>Ferien</h1><p>Der Hub erstellt einen Giessplan zum Ausdrucken oder Teilen. Während der Reise gibt es keine täglichen Erinnerungen.</p></header>
+<form method="post" class="stack panel"><div class="pair"><label>Abreise<input type="date" name="start" required></label><label>Rückkehr<input type="date" name="end" required></label></div><button class="primary">Giessplan erstellen</button></form>
+{% if trips %}<ul class="menu">{% for t in trips %}<li><a href="/ferien/{{ t.id }}"><strong>{{ t.start|day }} bis {{ t.end|day }}</strong><small>Giessplan ansehen</small></a></li>{% endfor %}</ul>{% endif %}
+{% endblock %}

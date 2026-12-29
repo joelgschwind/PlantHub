@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}{{ p.name }} – PlantHub{% endblock %}
+{% block main %}
+<header class="hero">{% if p.photo %}<img src="/foto/{{ p.photo }}" alt="Foto von {{ p.name }}">{% endif %}
+<div><h1>{{ p.name }}</h1><p>{{ p.species or p.category }}{% if p.botanical %} · <em>{{ p.botanical }}</em>{% endif %}</p><p>{{ m.place_of(p) }}</p>
+<p class="badges">{% if p.archived_on %}<b class="badge">Archiv seit {{ p.archived_on|day }}</b>{% endif %}{% if p.status == 'krank' %}<b class="badge bad">krank</b>{% endif %}{% if p.toxic == 'giftig' %}<b class="badge due">giftig</b>{% elif p.toxic == 'ungiftig' %}<b class="badge">ungiftig</b>{% endif %}{% for t in p.tags.split(',') if t.strip() %}<b class="badge">{{ t.strip() }}</b>{% endfor %}</p></div></header>
+
+{% if p.archived_on %}
+<section class="panel"><p>{{ p.archive_reason or 'Ohne Grund archiviert.' }}</p><div class="answers">
+{{ m.post('/pflanzen/%s/archiv' % p.id, 'Wieder aktivieren', 'primary', {'restore':'1'}) }}
+{{ m.post('/pflanzen/%s/loeschen' % p.id, 'Endgültig löschen', 'danger', {}, 'Pflanze mit allen Fotos und Einträgen endgültig löschen?', False) }}</div></section>
+{% else %}
+<section class="panel next"><h2>{% if dormant %}Winterpause bis Mitte März{% else %}Erde prüfen: {{ p.next_check|rel }}{% endif %}</h2>
+<p>{{ p.rule }}{% if p.amount %} · {{ p.amount }}{% endif %}{% if p.water_method %} · {{ p.water_method }}{% endif %}</p>
+<p class="note">Zurzeit etwa alle {{ interval }} Tage. Zuletzt gegossen {{ p.last_watered|rel }}.</p>
+<div class="answers">{{ m.post('/pflanzen/%s/giessen' % p.id, 'Gegossen', 'water', {'answer':'ok'}) }}{{ m.post('/pflanzen/%s/giessen' % p.id, 'Noch feucht', '', {'answer':'moist'}) }}</div>
+<details><summary>Anderes Datum oder war zu trocken</summary><form method="post" action="/pflanzen/{{ p.id }}/giessen" data-swap class="stack">
+<div class="pair"><label>Datum<input type="date" name="day" value="{{ today() }}" max="{{ today() }}"></label>
+<label>Zustand<select name="answer"><option value="ok">Erde war richtig</option><option value="dry">War viel zu trocken</option></select></label></div>
+<button class="water">Giessen eintragen</button></form></details></section>
+
+{% if issues %}<section class="alert"><h2>Platz passt nicht ganz</h2>{% for i in issues %}<p>{{ i }}</p>{% endfor %}
+{% if better %}<p>Besser: {% for b in better %}<a href="/pflanzen/{{ p.id }}/bearbeiten">{{ b.room ~ ' · ' if b.room }}{{ b.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}</section>{% endif %}
+
+{% for r in problems if not r.closed %}<section class="alert"><h2>{{ r.symptom }}</h2>
+<p>{% if r.cause %}Vermutlich: {{ r.cause }}. {% endif %}{% if r.treatment %}Behandlung: {{ r.treatment }}.{% endif %} Seit {{ r.opened|day }}{% if r.next_due %}, nächste Behandlung {{ r.next_due|rel }}{% endif %}.</p>
+<div class="answers">{{ m.post('/probleme/%s/behandelt' % r.id, 'Behandelt', '') }}{{ m.post('/probleme/%s/geloest' % r.id, 'Gelöst', 'primary') }}</div></section>{% endfor %}
+
+<section><h2>Pflegeplan</h2>
+{% if pause %}<p class="note">Düngen pausiert: {{ pause[0] }}{% if pause[1] %}, bis {{ pause[1]|day }}{% endif %}.</p>{% endif %}
+<ul class="lines tall">{% for t in tasks %}<li><span>{{ t.title }}<small>{% if t.kind == 'duengen' and p.product %}{{ p.product }}{{ ', ' ~ p.product_dose if p.product_dose }}{% else %}{{ t.note }}{% endif %} {{ '· ' if t.note or p.product }}{{ t.months|months }}</small></span>
+<span>{{ t.next_due|rel }}{% if t.kind != 'umtopfen' %}{{ m.post('/aufgaben/%s' % t.id, 'Erledigt', 'link', {'action':'done'}) }}{% endif %}</span></li>{% endfor %}</ul></section>
+
+<section class="actions"><h2>Eintragen</h2>
+<form method="post" action="/pflanzen/{{ p.id }}/foto" enctype="multipart/form-data"><label class="button filebutton">Neues Foto<input type="file" name="photo" accept="image/*" data-autosubmit></label></form>
+<details class="panel"><summary>Notiz</summary><form method="post" action="/pflanzen/{{ p.id }}/notiz" data-swap class="stack"><label>Was ist dir aufgefallen?<textarea name="note" rows="3" required></textarea></label><label>Datum<input type="date" name="day" value="{{ today() }}" max="{{ today() }}"></label><button class="primary">Notiz speichern</button></form></details>
+<details class="panel" id="umtopfen"><summary>Umgetopft</summary><form method="post" action="/pflanzen/{{ p.id }}/umtopfen" data-swap class="stack">
+<p class="note">Der neue Topf sollte höchstens etwa 5 cm breiter sein.</p>
+<div class="pair"><label>Neuer Topf in cm<input name="pot_cm" inputmode="decimal" value="{{ p.pot_cm|num }}"></label><label>Material{{ m.material_select(p.pot_material) }}</label></div>
+<label>Neue Erde<input name="substrate" value="{{ p.substrate }}" placeholder="z. B. Kakteenerde"></label><label>Zustand der Wurzeln<input name="note"></label><label>Datum<input type="date" name="day" value="{{ today() }}" max="{{ today() }}"></label><button class="primary">Umtopfen eintragen</button></form></details>
+<details class="panel"><summary>Problem melden</summary><form method="post" action="/pflanzen/{{ p.id }}/problem" data-swap class="stack">
+<label>Was siehst du?<input name="symptom" required list="symptoms" placeholder="z. B. gelbe Blätter"></label><datalist id="symptoms"><option>Gelbe Blätter<option>Braune Blattspitzen<option>Spinnmilben<option>Trauermücken<option>Thripse<option>Wollläuse<option>Schildläuse<option>Blattläuse<option>Mehltau<option>Wurzelfäule</datalist>
+<label>Vermutete Ursache<input name="cause"></label><label>Behandlung<input name="treatment" placeholder="z. B. abduschen, Nützlinge"></label><label>Wiederholen alle … Tage<input name="repeat_days" inputmode="numeric"></label><button class="primary">Problem erfassen</button></form></details>
+<details class="panel"><summary>Eigene Aufgabe</summary><form method="post" action="/pflanzen/{{ p.id }}/aufgabe" data-swap class="stack"><label>Aufgabe<input name="title" required placeholder="z. B. Moosstab befeuchten"></label><label>Alle … Tage<input name="interval_days" inputmode="numeric" required></label>{{ m.months('months', '', 'Aktive Monate') }}<button class="primary">Aufgabe anlegen</button></form></details>
+<details class="panel"><summary>Messwert</summary><form method="post" action="/pflanzen/{{ p.id }}/messwert" data-swap class="stack"><div class="pair"><label>Was<select name="kind"><option value="bodenfeuchte">Bodenfeuchte in %</option><option value="licht">Licht in Lux</option><option value="temperatur">Temperatur in °C</option><option value="luftfeuchte">Luftfeuchte in %</option></select></label><label>Wert<input name="value" inputmode="decimal" required></label></div><button class="primary">Messwert speichern</button></form>
+{% if readings %}<ul class="lines">{% for r in readings %}<li><span>{{ r.kind|capitalize }}</span><span>{{ r.value|num }} {{ r.unit }} · {{ r.at[:10]|day }}</span></li>{% endfor %}</ul>{% endif %}</details></section>
+
+{% if tips %}<section><h2>Tipps</h2><ul class="tips">{% for t in tips %}<li>{{ t }}</li>{% endfor %}</ul></section>{% endif %}
+{% endif %}
+
+{% if photos %}<section><h2>Fotos</h2><div class="strip">{% for f in photos %}<figure><a href="/foto/{{ f.file }}"><img src="/foto/t_{{ f.file }}" alt="{{ p.name }} am {{ f.day|day }}" loading="lazy"></a><figcaption>{{ f.day|day }}</figcaption>
+{% if f.file != p.photo %}{{ m.post('/fotos/%s/titelbild' % f.id, 'Titelbild', 'link') }}{% endif %}{{ m.post('/fotos/%s/loeschen' % f.id, 'Löschen', 'link', {}, 'Dieses Foto löschen?') }}</figure>{% endfor %}</div></section>{% endif %}
+
+<section><h2>Verlauf</h2><ul class="lines tall">{% for e in events %}<li><span>{{ e.title }}<small>{{ e.day|day }}{{ ' · ' ~ e.person if e.person }}{{ ' · ' ~ e.note if e.note }}</small></span>{% if loop.first and e.before %}{{ m.post('/rueckgaengig/%s' % e.id, 'Rückgängig', 'link') }}{% endif %}</li>{% endfor %}</ul></section>
+
+<section><h2>Steckbrief</h2><dl>
+<dt>Kategorie</dt><dd>{{ p.icon }} {{ p.category }}</dd>
+<dt>Licht</dt><dd>{{ LIGHT.get(p.light_min, '–') }} bis {{ LIGHT.get(p.light_max, '–') }}</dd>
+<dt>Mindestens</dt><dd>{{ p.min_temp|num or '–' }} °C</dd>
+<dt>Topf</dt><dd>{{ (p.pot_cm|num ~ ' cm, ') if p.pot_cm }}{{ MATERIALS.get(p.pot_material, '') }}{{ ', kein Abflussloch' if not p.drainage }}</dd>
+{% if p.substrate %}<dt>Erde</dt><dd>{{ p.substrate }}</dd>{% endif %}
+<dt>Giessabstand</dt><dd>Sommer {{ p.water_summer|round(1)|num }}, Winter {{ p.water_winter|round(1)|num if p.water_winter else 'Pause' }}{% if p.water_winter %} Tage{% endif %}</dd>
+{% if p.repotted_on %}<dt>Umgetopft</dt><dd>{{ p.repotted_on|day }}</dd>{% endif %}
+{% if p.acquired_on or p.acquired_from %}<dt>Herkunft</dt><dd>{{ p.acquired_from }} {{ p.acquired_on|day if p.acquired_on }}</dd>{% endif %}
+{% if p.note %}<dt>Notiz</dt><dd>{{ p.note }}</dd>{% endif %}</dl>
+{% if p.toxic %}<p class="note">Angabe zur Giftigkeit ohne Gewähr. Im Zweifel bei <a href="https://www.vetpharm.uzh.ch/clinitox/" rel="noreferrer" target="_blank">CliniTox der Uni Zürich</a> nachsehen.</p>{% endif %}
+<p class="note">{{ p.care_note }}</p></section>
+
+{% if not p.archived_on %}
+<details class="panel"><summary>KI fragen</summary><p class="note">Text kopieren, in eine beliebige KI-App einfügen und deine Frage ergänzen.</p><textarea id="aitext" rows="9" readonly>{{ question }}</textarea><button type="button" data-copy="aitext">Text kopieren</button></details>
+<div class="answers"><a class="button" href="/pflanzen/{{ p.id }}/bearbeiten">Bearbeiten</a></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}{% block title %}Dünger – PlantHub{% endblock %}
+{% macro fields(f) %}<input type="hidden" name="pid" value="{{ f.id if f }}"><label>Name<input name="name" value="{{ f.name if f }}" required></label>
+<div class="pair"><label>Art<input name="kind" value="{{ f.kind if f }}" placeholder="z. B. flüssig, bio"></label><label>NPK<input name="npk" value="{{ f.npk if f }}" placeholder="z. B. 7-3-6"></label></div>
+<div class="pair"><label>Dosierung<input name="dose" value="{{ f.dose if f }}" placeholder="z. B. 5 ml pro Liter"></label><label>Haltbar bis<input type="date" name="expires" value="{{ f.expires or '' if f }}"></label></div><label>Notiz<input name="note" value="{{ f.note if f }}"></label><button class="primary">Speichern</button>{% endmacro %}
+{% block main %}
+<header class="top"><h1>Dünger</h1><p>Bei jeder Pflanze unter «Bearbeiten» auswählbar</p></header>
+{% for f in items %}<details class="panel"><summary>{{ f.name }}<small>{{ f.npk }}{{ ' · ' if f.npk and f.dose }}{{ f.dose }}{% if f.expires and f.expires < today().isoformat() %} · abgelaufen{% endif %}</small></summary><form method="post" action="/duenger" class="stack" data-swap>{{ fields(f) }}</form>{{ m.post('/duenger/%s/loeschen' % f.id, 'Löschen', 'link', {}, 'Dünger löschen?') }}</details>{% endfor %}
+<details class="panel"{% if not items %} open{% endif %}><summary>Neuer Dünger</summary><form method="post" action="/duenger" class="stack" data-swap>{{ fields(None) }}</form></details>
+{% endblock %}

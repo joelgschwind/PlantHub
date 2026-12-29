@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Anmelden{% endblock %}
+{% block main %}
+<section class="gate"><img src="/static/icon-192.png" alt="" width="72" height="72">
+<h1>PlantHub</h1>
+<form method="post" class="stack">
+<label>Passwort<input type="password" name="password" required autofocus autocomplete="current-password"></label>
+{% if people %}<label>Wer bist du?<select name="who">{% for n in people %}<option>{{ n }}</option>{% endfor %}</select></label>{% endif %}
+<button class="primary">Anmelden</button></form></section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}{% block title %}Giessplan {{ start|day }}{% endblock %}
+{% block main %}
+<header class="top"><p class="noprint"><a href="/ferien">Zurück</a></p><h1>Giessplan</h1><p>{{ start|day }} bis {{ end|day }}</p></header>
+<section><h2>Vor der Abreise giessen</h2><p>{% for p in items if p.before %}{{ p.name }}{{ ', ' if not loop.last }}{% else %}Nichts nötig.{% endfor %}</p></section>
+<section><h2>Während der Ferien</h2><p>Immer zuerst mit dem Finger prüfen. Ist die Erde noch feucht, nicht giessen.</p>
+{% for p in items if p.days %}<article class="card sheet"><div class="who">{{ m.thumb(p) }}<span><strong>{{ p.name }}</strong><small>{{ m.place_of(p) }}</small></span></div>
+<p>{{ p.rule }}{{ '. Menge: ' ~ p.amount if p.amount }}{{ '. ' ~ p.water_method if p.water_method }}</p><p class="dates">{% for d in p.days %}<span>☐ {{ d|day }}</span>{% endfor %}</p></article>{% else %}<p class="empty">Keine Pflanze braucht in dieser Zeit Wasser.</p>{% endfor %}</section>
+<div class="answers noprint"><button type="button" class="primary" data-print>Drucken oder als PDF teilen</button>{{ m.post('/ferien/%s/loeschen' % t.id, 'Reise löschen', '', {}, 'Reise löschen?', False) }}</div>
+{% endblock %}

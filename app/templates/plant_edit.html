@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}{{ p.name }} bearbeiten{% endblock %}
+{% block main %}
+<header class="top"><p><a href="/pflanzen/{{ p.id }}">Zurück</a></p><h1>{{ p.name }} bearbeiten</h1></header>
+<form method="post" class="stack">
+<label>Name<input name="name" value="{{ p.name }}" required maxlength="80"></label>
+<div class="pair"><label>Art<input name="species" value="{{ p.species }}"></label><label>Botanischer Name<input name="botanical" value="{{ p.botanical }}"></label></div>
+<label>Platz<select name="place_id">{{ m.place_options(places, p.place_id) }}</select><small>Ein anderer Platz oder Topf passt die Giessabstände automatisch an.</small></label>
+<h2>Giessen</h2>
+<label>Regel<input name="rule" value="{{ p.rule }}"></label>
+<div class="pair"><label>Sommer, alle … Tage<input name="water_summer" inputmode="decimal" value="{{ p.water_summer|round(1)|num }}" required></label><label>Winter, alle … Tage<input name="water_winter" inputmode="decimal" value="{{ p.water_winter|round(1)|num if p.water_winter }}" placeholder="leer = Pause"></label></div>
+<div class="pair"><label>Menge<input name="amount" value="{{ p.amount }}" placeholder="z. B. 3 dl"></label><label>Methode<input name="water_method" value="{{ p.water_method }}" placeholder="z. B. von unten"></label></div>
+<h2>Topf</h2>
+<div class="pair"><label>Durchmesser in cm<input name="pot_cm" inputmode="decimal" value="{{ p.pot_cm|num }}"></label><label>Material{{ m.material_select(p.pot_material) }}</label></div>
+<label>Erde<input name="substrate" value="{{ p.substrate }}"></label>
+<label class="tick"><input type="checkbox" name="no_drainage" value="1"{% if not p.drainage %} checked{% endif %}>Kein Abflussloch</label>
+<h2>Ansprüche</h2>
+<div class="pair"><label>Licht mindestens{{ m.light_select('light_min', p.light_min, 'egal') }}</label><label>Licht höchstens{{ m.light_select('light_max', p.light_max, 'egal') }}</label></div>
+<div class="pair"><label>Mindesttemperatur in °C<input name="min_temp" value="{{ p.min_temp|num }}"></label><label>Dünger<select name="product_id"><option value="">Vorschlag der Kategorie</option>{% for f in products %}<option value="{{ f.id }}"{% if f.id == p.product_id %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label></div>
+<h2>Weitere Angaben</h2>
+<div class="pair"><label>Zustand<select name="status"><option value="gesund">gesund</option><option value="krank"{% if p.status == 'krank' %} selected{% endif %}>krank</option></select></label><label>Giftig<select name="toxic"><option value="">unbekannt</option>{% for v in ('giftig','ungiftig') %}<option{% if p.toxic == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label></div>
+<div class="pair"><label>Umgetopft am<input type="date" name="repotted_on" value="{{ p.repotted_on or '' }}"></label><label>Gekauft am<input type="date" name="acquired_on" value="{{ p.acquired_on or '' }}"></label></div>
+<label>Gekauft bei<input name="acquired_from" value="{{ p.acquired_from }}"></label>
+<label>Schlagwörter, mit Komma getrennt<input name="tags" value="{{ p.tags }}" placeholder="hängend, Steckling"></label>
+<label>Notiz<textarea name="note" rows="3">{{ p.note }}</textarea></label>
+<button class="primary">Speichern</button></form>
+
+<section><h2>Aufgaben</h2>{% for t in tasks %}<details class="panel"><summary>{{ t.title }}{{ ' (aus)' if not t.active }}</summary>
+<form method="post" action="/aufgaben/{{ t.id }}/bearbeiten" class="stack" data-swap><div class="pair"><label>Alle … Tage<input name="interval_days" inputmode="numeric" value="{{ t.interval_days }}"></label><label>Nächstes Mal<input type="date" name="next_due" value="{{ t.next_due }}"></label></div>
+{{ m.months('months', t.months, 'Aktive Monate') }}<label class="tick"><input type="checkbox" name="active" value="1"{% if t.active %} checked{% endif %}>Aktiv</label><button>Aufgabe speichern</button></form>
+{% if t.kind == 'eigene' %}{{ m.post('/aufgaben/%s/loeschen' % t.id, 'Aufgabe löschen', 'link', {}, 'Aufgabe löschen?') }}{% endif %}</details>{% endfor %}</section>
+
+<details class="panel"><summary>Kategorie wechseln</summary><form method="post" action="/pflanzen/{{ p.id }}/kategorie" class="stack" data-confirm="Giesswerte und Pflegeplan durch die Werte der neuen Kategorie ersetzen?"><label>Neue Kategorie<select name="category_id">{% for c in categories %}<option value="{{ c.id }}"{% if c.id == p.category_id %} selected{% endif %}>{{ c.icon }} {{ c.name }}</option>{% endfor %}</select></label><p class="note">Name, Fotos, Platz und Verlauf bleiben. Gelernte Abstände gehen verloren.</p><button>Kategorie übernehmen</button></form></details>
+<details class="panel"><summary>Ins Archiv</summary><form method="post" action="/pflanzen/{{ p.id }}/archiv" class="stack"><label>Grund<input name="reason" placeholder="z. B. verschenkt, eingegangen"></label><button>Archivieren</button></form></details>
+{% endblock %}

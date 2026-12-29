@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Kategorien – PlantHub{% endblock %}
+{% block main %}
+<header class="top"><h1>Kategorien</h1><p>Startwerte für neue Pflanzen</p></header>
+<ul class="menu">{% for c in items %}<li><a href="/kategorien/{{ c.id }}"><strong>{{ c.icon }} {{ c.name }}</strong><small>Sommer alle {{ c.water_summer|num }}, Winter {{ 'alle ' ~ c.water_winter|num ~ ' Tage' if c.water_winter else 'Pause' }}{{ ' · %s in Gebrauch' % c.used if c.used }}</small></a></li>{% endfor %}</ul>
+{% endblock %}

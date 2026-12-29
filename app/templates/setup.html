@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}PlantHub einrichten{% endblock %}
+{% block main %}
+<section class="gate"><img src="/static/icon-192.png" alt="" width="72" height="72">
+<h1>PlantHub einrichten</h1>
+<p>Ein Passwort für den Haushalt. Jedes Handy bleibt danach angemeldet.</p>
+<form method="post" class="stack">
+<label>Passwort, mindestens 8 Zeichen<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+<div class="pair"><label>Dein Name<input name="name1" maxlength="40"></label>
+<label>Zweite Person<input name="name2" maxlength="40"></label></div>
+<label>Ort für das Wetter<input name="town" placeholder="z. B. Winterthur"><small>Nur nötig, wenn Pflanzen draussen stehen.</small></label>
+<button class="primary">Einrichten</button></form></section>
+{% endblock %}

@@ -23,7 +23,7 @@ The app is in German, so the guide uses the German button names and explains the
 9. [Holidays](#9-holidays)
 10. [Reminders on your phone](#10-reminders-on-your-phone)
 11. [Plants outside](#11-plants-outside)
-12. [Settings and backup](#12-settings-and-backup)
+12. [People, settings and backup](#12-people-settings-and-backup)
 13. [Questions and answers](#13-questions-and-answers)
 14. [German button names](#14-german-button-names)
 
@@ -244,7 +244,7 @@ PlantHub sends at most one summary a day, and only when something is due. Set it
 1. Install the free app **ntfy** from the App Store or Play Store.
 2. In PlantHub, open **Mehr → Erinnerungen** and copy the topic (**Thema**).
 3. In ntfy, tap **+**, paste the topic and subscribe.
-4. Back in PlantHub, tap **Testnachricht senden**. The message should arrive on both phones.
+4. Back in PlantHub, tap **Testnachricht senden**. The message should arrive on every phone you set up.
 
 <p align="center"><img src="docs/guide/reminders.png" width="240" alt="Setting up reminders"></p>
 
@@ -263,11 +263,22 @@ Create the place as **Draussen**, and tick **Regengeschützt** if no rain gets t
 
 Balcony flowers take a break in winter (**Winterpause**).
 
-## 12. Settings and backup
+## 12. People, settings and backup
+
+### People
+
+PlantHub works for one person or as many as you like. Everyone uses the same password, and the history shows who did what.
+
+- **Add someone:** open **Mehr → Personen**, enter the name and tap **Hinzufügen**.
+- **Rename or remove someone:** tap the name. Entries in the history stay. At least one person always remains.
+- **Choose who uses a phone:** tap your name at the top of **Mehr**. With only one person, there is nothing to choose.
+
+<p align="center"><img src="docs/guide/people.png" width="240" alt="List of people with a field to add another"></p>
+
+### Settings and backup
 
 All settings are at the bottom of **Mehr**.
 
-- **Two people:** choose your name under **Mehr → Dieses Gerät gehört** on each phone. The history then shows who did what.
 - **Recognise plants from a photo:** create a free account at [my.plantnet.org](https://my.plantnet.org), copy the API key and paste it under **Pflanzen erkennen**. A new button then appears when you add a plant. Your photo is sent to Pl@ntNet only when you tap it.
 - **Backup:** runs every night, at first onto the Pi's own disk. The [README](README.md#backup-and-restore) shows how to use a USB stick instead. **Alles herunterladen** saves all plants and photos to your device.
 - **Categories:** under **Mehr → Kategorien** you can change the starting values or copy a category to make your own. Plants you already have stay as they are.
@@ -302,6 +313,9 @@ Yes, except for reminders, weather and plant recognition.
 **Can I rely on the "Giftig" (toxic) label?**
 It is only a hint. If someone has eaten part of a plant, contact a poison centre right away. In Switzerland, call [Tox Info Suisse](https://www.toxinfo.ch/) on 145, day or night. If the person is unconscious or struggling to breathe, call 144.
 
+**I forgot the password. What now?**
+It can be reset on the Pi in a minute, and your plants stay. See [Reset the password](README.md#reset-the-password) in the README. If you still know it, change it under **Mehr → Passwort**.
+
 **The page doesn't open.**
 Check that your phone is on the home Wi-Fi. If `planthub.local` doesn't work, use the Pi's IP address instead (see the [README](README.md)).
 
@@ -327,6 +341,9 @@ Check that your phone is on the home Wi-Fi. If `planthub.local` doesn't work, us
 | Steckbrief | Profile |
 | Gelöst | Solved |
 | Ferien | Holidays |
+| Personen | People |
+| Hinzufügen | Add |
+| Passwort | Password |
 | Erinnerungen | Reminders |
 | Speichern | Save |
 

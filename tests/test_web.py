@@ -14,7 +14,7 @@ from app.main import app
 def web():
     with TestClient(app) as c:
         assert c.get("/").url.path == "/einrichten"
-        r = c.post("/einrichten", data={"password": "geheim-123", "name1": "Ana", "name2": "Ben"})
+        r = c.post("/einrichten", data={"password": "geheim-123", "names": ["Ana", "Ben", " "]})
         assert r.url.path == "/" and "Willkommen" in r.text
         yield c
 
@@ -178,5 +178,76 @@ def test_password_reset_keeps_plants_and_people(web):
     new_plant(web)
     with db.session() as con:
         db.put(con, "password", "")
-    web.post("/einrichten", data={"password": "neues-passwort", "name1": "Ana"})
+    web.post("/einrichten", data={"password": "neues-passwort", "who": "2"})
     assert "Monstera" in web.get("/").text
+    with db.session() as con:
+        assert [r["name"] for r in db.rows(con, "SELECT name FROM people")] == ["Ana", "Ben"]
+    assert 'aria-pressed="true">Ben' in web.get("/mehr").text
+
+
+def names():
+    with db.session() as con:
+        return [r["name"] for r in db.rows(con, "SELECT name FROM people ORDER BY id")]
+
+
+def test_any_number_of_people(web):
+    for n in ("Cleo", "Dan", "Eva"):
+        assert f"{n} ist dabei" in web.post("/personen", data={"name": n}).text
+    assert names() == ["Ana", "Ben", "Cleo", "Dan", "Eva"]
+    back = {"referer": "http://testserver/personen"}
+    assert "gibt es schon" in web.post("/personen", data={"name": " cleo "}, headers=back).text
+    assert "Bitte einen Namen" in web.post("/personen", data={"name": "  "}, headers=back).text
+    assert len(names()) == 5
+
+
+def test_last_person_stays(web):
+    web.post("/personen/1/entfernen")
+    r = web.post("/personen/2/entfernen", headers={"referer": "http://testserver/personen"})
+    assert "Mindestens eine Person muss bleiben" in r.text and names() == ["Ben"]
+
+
+def test_setup_needs_a_name_for_one_person():
+    with TestClient(app) as c:
+        r = c.post("/einrichten", data={"password": "geheim-123", "names": " "}, headers={"referer": "http://testserver/einrichten"})
+        assert "mindestens einen Namen" in r.text
+        with db.session() as con:
+            assert not db.get(con, "password")
+        assert c.post("/einrichten", data={"password": "geheim-123", "names": "Solo"}).url.path == "/"
+        new_plant(c)
+        c.cookies.delete("planthub_person")
+        c.post("/pflanzen/1/giessen", data={"answer": "ok"})
+        assert "Solo" in c.get("/pflanzen/1").text
+
+
+def test_rename_keeps_history_and_device(web):
+    new_plant(web)
+    web.post("/pflanzen/1/giessen", data={"answer": "ok"})
+    web.post("/personen/1", data={"name": "Anna-Lena"})
+    page = web.get("/pflanzen/1").text
+    assert "Anna-Lena" in page and "Ana<" not in page
+    web.post("/pflanzen/1/notiz", data={"note": "x"})
+    with db.session() as con:
+        assert db.one(con, "SELECT person FROM events ORDER BY id DESC")["person"] == "Anna-Lena"
+
+
+def test_removed_person_is_not_replaced_by_the_next_one(web):
+    web.post("/ich", data={"who": "2"})
+    web.post("/personen/2/entfernen")
+    web.post("/personen", data={"name": "Neu"})
+    assert "Wem gehört dieses Gerät?" in web.get("/").text
+
+
+def test_upgrade_from_the_first_version(web):
+    """Names, the name saved on the phone, and a hub without any name."""
+    with db.session() as con:
+        con.executescript("DROP TABLE people; CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);"
+                          "INSERT INTO people(name) VALUES('Jörg'),('Mia'); PRAGMA user_version=1;")
+    db.init()
+    assert names() == ["Jörg", "Mia"]
+    web.cookies.delete("planthub_person")
+    web.cookies.set("planthub_person", "J%C3%B6rg")
+    assert 'aria-pressed="true">Jörg' in web.get("/mehr").text
+    with db.session() as con:
+        con.execute("DELETE FROM people")
+    assert web.get("/").url.path == "/personen"
+    assert web.post("/personen", data={"name": "Kim"}).url.path == "/"

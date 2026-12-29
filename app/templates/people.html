@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}{% block title %}Personen – PlantHub{% endblock %}
+{% block main %}<div class="narrow">
+{{ m.head('Personen', '/mehr' if people else '') }}
+{% if people %}<p class="note">Alle nutzen dasselbe Passwort. Der Name zeigt im Verlauf, wer was gemacht hat.</p>
+<div class="rows">{% for p in people %}<button type="button" class="row" data-open="person{{ p.id }}"><span class="ric">{{ m.icon('users') }}</span><span class="rt"><b>{{ p.name }}</b>{% if me and me.id == p.id %}<small>Dieses Gerät</small>{% endif %}</span>{{ m.icon('pencil-line') }}</button>{% endfor %}</div>
+{% for p in people %}{% call m.sheet('person%s' % p.id, p.name) %}<form method="post" action="/personen/{{ p.id }}" data-swap class="stack"><label>Name<input name="name" value="{{ p.name }}" required maxlength="40"></label><button class="primary">Name speichern</button></form>
+<div class="stack foot">{% if people|length > 1 %}{% if not me or me.id != p.id %}{{ m.post('/ich', 'Dieses Gerät gehört %s' % p.name, 'soft', {'who': p.id}, ic='check') }}{% endif %}
+{{ m.post('/personen/%s/entfernen' % p.id, 'Person entfernen', 'danger', {}, '%s entfernen? Die Einträge im Verlauf bleiben.' % p.name, ic='trash-2') }}{% else %}<p class="note">Mindestens eine Person muss bleiben. Lege zuerst eine weitere an, um diese zu entfernen.</p>{% endif %}</div>{% endcall %}{% endfor %}
+{% else %}<p>Wie heisst du? Mindestens eine Person braucht der Hub. Weitere kannst du danach hinzufügen.</p>{% endif %}
+<section>{% if people %}<h2>Person hinzufügen</h2>{% endif %}<form method="post" action="/personen" class="stack"{% if people %} data-swap{% endif %}><label>Name<input name="name" required maxlength="40"></label><button class="{{ 'soft' if people else 'primary' }}">{{ m.icon('plus') }}Hinzufügen</button></form></section></div>
+{% endblock %}

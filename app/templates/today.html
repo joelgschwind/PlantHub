@@ -11,6 +11,7 @@
 </header>
 {% if backup_error %}<a class="alert" href="/einstellungen#backup">{{ m.icon('triangle-alert') }}<span>Das letzte Backup ist fehlgeschlagen. Ansehen</span></a>{% endif %}
 
+{% if people|length > 1 and not person %}<section><form method="post" action="/ich" data-swap><fieldset class="chips"><legend>Wem gehört dieses Gerät?</legend>{% for p in people %}<button name="who" value="{{ p.id }}">{{ p.name }}</button>{% endfor %}</fieldset></form></section>{% endif %}
 {% if not v.total %}
 <section class="welcome">{{ m.art('unbekannt') }}
 <h2>In zwei Schritten zum Giessplan</h2>

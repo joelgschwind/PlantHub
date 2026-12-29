@@ -15,6 +15,7 @@ your network, and tells you each day which plants to check. The app itself is in
 - Places with light estimate and a warning when a plant does not fit.
 - Rain, heat and frost for plants outside (Open-Meteo, no account needed).
 - One daily reminder on iPhone and Android through the free ntfy app.
+- For one person or as many as you like. The history shows who did what.
 - Photo diary, problems and treatments, fertilisers, calendar, holiday watering sheet, undo.
 - Optional: name a plant from a photo with a free Pl@ntNet key.
 
@@ -86,11 +87,24 @@ docker compose up -d
 
 A file from *Alles herunterladen* (`.zip`) works the same way; copy it into the backup folder first.
 
-**Forgotten password?** This removes only the password, and the app then asks for a new one:
+## Reset the password
 
-```bash
-docker compose exec planthub python -m app.auth reset
-```
+Forgot the household password? You need access to the Pi, but no plants, photos or settings are lost.
+
+1. Open a terminal on the Pi and run:
+
+   ```bash
+   cd PlantHub
+   docker compose exec planthub python -m app.auth reset
+   ```
+
+2. Open PlantHub on your phone **right away**. Until a new password is set, anyone in your network could choose one.
+3. Enter a new password, choose who you are if the app asks, and tap **Passwort speichern**.
+4. Sign in again on all other phones with the new password.
+
+If the command says that the service is not running, start it with `docker compose up -d` and try again.
+
+Do you still know the password? Then change it in the app under **Mehr → Passwort**.
 
 ## Privacy and security
 

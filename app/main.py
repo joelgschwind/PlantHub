@@ -113,7 +113,7 @@ def page(request, name, con=None, status=200, **ctx):
     undo_id = request.cookies.get("undo", "")
     ctx["undo_id"] = undo_id if flash and undo_id.isdigit() else ""
     if con is not None:
-        ctx["people"] = [r["name"] for r in db.rows(con, "SELECT name FROM people ORDER BY id")]
+        ctx["people"] = people(con)
     response = templates.TemplateResponse(request, name, ctx, status_code=status)
     if flash:
         response.delete_cookie("flash")
@@ -123,8 +123,35 @@ def page(request, name, con=None, status=200, **ctx):
 
 # ---------- access ----------
 
+def people(con):
+    return [dict(r) for r in db.rows(con, "SELECT id, name FROM people ORDER BY id")]
+
+
+def find_person(request, everyone):
+    """The person this device belongs to. With only one person there is nothing to choose."""
+    if len(everyone) == 1:
+        return everyone[0]
+    saved = unquote(request.cookies.get(auth.PERSON, ""))
+    # Older versions stored the name instead of the id.
+    return next((p for p in everyone if saved in (f"id-{p['id']}", p["name"])), None)
+
+
 def person_of(request):
-    return unquote(request.cookies.get(auth.PERSON, ""))[:40]
+    p = getattr(request.state, "person", None)
+    return p["name"] if p else ""
+
+
+def remember_person(response, person_id):
+    response.set_cookie(auth.PERSON, f"id-{person_id}", max_age=auth.YEAR, samesite="lax")
+
+
+def clean_name(con, name, own_id=None):
+    name = " ".join(name.split())[:40]
+    if not name:
+        raise sv.UserError("Bitte einen Namen eingeben.")
+    if any(p["name"].casefold() == name.casefold() and p["id"] != own_id for p in people(con)):
+        raise sv.UserError(f"{name} gibt es schon.")
+    return name
 
 
 def con_dep():
@@ -151,6 +178,11 @@ async def guard(request: Request, call_next):
                 return RedirectResponse("/einrichten", 303)
             if not auth.valid(con, request.cookies.get(auth.COOKIE)):
                 return RedirectResponse("/login", 303)
+            everyone = people(con)
+            request.state.person = find_person(request, everyone)
+        # At least one person is needed. Only hubs set up with an older version can have none.
+        if not everyone and not path.startswith(("/personen", "/logout")):
+            return RedirectResponse("/personen", 303)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -234,22 +266,27 @@ def health(con=CON):
 def setup_page(request: Request, con=CON):
     if db.get(con, "password"):
         return RedirectResponse("/", 303)
-    return page(request, "setup.html")
+    return page(request, "setup.html", con)
 
 
 @app.post("/einrichten")
-def setup(request: Request, password: str = Form(), name1: str = Form(""), name2: str = Form(""),
-          town: str = Form(""), con=CON):
+def setup(request: Request, password: str = Form(), names: list[str] = Form(default=[]),
+          who: str = Form(""), town: str = Form(""), con=CON):
     if db.get(con, "password"):
         return RedirectResponse("/login", 303)
     if len(password) < 8:
         raise sv.UserError("Das Passwort braucht mindestens 8 Zeichen.")
+    known = people(con)  # not empty after a password reset
+    if not known:
+        for n in names:
+            if n.strip():
+                db.insert(con, "people", {"name": clean_name(con, n)})
+        if not people(con):
+            raise sv.UserError("Bitte mindestens einen Namen eingeben.")
     auth.set_password(con, password)
-    names = list(dict.fromkeys(n.strip()[:40] for n in (name1, name2) if n.strip()))
-    for n in names:  # after a password reset the names already exist
-        con.execute("INSERT OR IGNORE INTO people(name) VALUES(?)", (n,))
     con.commit()
-    message = "Willkommen! Lege zuerst einen Platz und dann die erste Pflanze an."
+    message = "Das neue Passwort gilt." if known else \
+        "Willkommen! Lege zuerst einen Platz und dann die erste Pflanze an."
     if town.strip():
         try:
             save_town(con, town)
@@ -257,8 +294,10 @@ def setup(request: Request, password: str = Form(), name1: str = Form(""), name2
             message = f"{e} Du kannst den Ort später in den Einstellungen eintragen."
     response = back(request, message, "/")
     response.set_cookie(auth.COOKIE, auth.make_token(con), max_age=auth.YEAR, httponly=True, samesite="lax")
-    if names:
-        response.set_cookie(auth.PERSON, quote(names[0]), max_age=auth.YEAR, samesite="lax")
+    if not known:
+        who = str(people(con)[0]["id"])  # the first name is the person holding the phone
+    if any(str(p["id"]) == who for p in people(con)):
+        remember_person(response, who)
     return response
 
 
@@ -277,8 +316,8 @@ def login(request: Request, password: str = Form(), who: str = Form(""), con=CON
         raise sv.UserError("Das Passwort stimmt nicht.")
     response = RedirectResponse("/", 303)
     response.set_cookie(auth.COOKIE, auth.make_token(con), max_age=auth.YEAR, httponly=True, samesite="lax")
-    if who:
-        response.set_cookie(auth.PERSON, quote(who[:40]), max_age=auth.YEAR, samesite="lax")
+    if any(str(p["id"]) == who for p in people(con)):
+        remember_person(response, who)
     return response
 
 
@@ -850,19 +889,51 @@ def set_key(request: Request, key: str = Form(""), con=CON):
     return back(request, "Schlüssel gespeichert." if key.strip() else "Schlüssel entfernt.")
 
 
-@app.post("/einstellungen/personen")
-def set_people(request: Request, names: str = Form(""), con=CON):
-    wanted = list(dict.fromkeys(n.strip()[:40] for n in names.splitlines() if n.strip()))
-    con.execute("DELETE FROM people")
-    for n in wanted:
-        db.insert(con, "people", {"name": n})
-    return back(request, "Personen gespeichert.")
+@app.get("/personen")
+def people_page(request: Request, con=CON):
+    return page(request, "people.html", con, nav="more", me=getattr(request.state, "person", None))
+
+
+@app.post("/personen")
+def add_person(request: Request, name: str = Form(""), con=CON):
+    first = not people(con)
+    pid = db.insert(con, "people", {"name": clean_name(con, name)})
+    response = back(request, f"{' '.join(name.split())[:40]} ist dabei.", "/" if first else "/personen")
+    if first:
+        remember_person(response, pid)
+    return response
+
+
+def person_or_error(con, pid):
+    p = db.one(con, "SELECT * FROM people WHERE id=?", pid)
+    if not p:
+        raise sv.UserError("Diese Person gibt es nicht mehr.")
+    return p
+
+
+@app.post("/personen/{pid}")
+def rename_person(request: Request, pid: int, name: str = Form(""), con=CON):
+    old = person_or_error(con, pid)["name"]
+    new = clean_name(con, name, pid)
+    db.update(con, "people", pid, {"name": new})
+    con.execute("UPDATE events SET person=? WHERE person=?", (new, old))
+    return back(request, "Name gespeichert.", "/personen")
+
+
+@app.post("/personen/{pid}/entfernen")
+def remove_person(request: Request, pid: int, con=CON):
+    p = person_or_error(con, pid)
+    if len(people(con)) == 1:
+        raise sv.UserError("Mindestens eine Person muss bleiben.")
+    con.execute("DELETE FROM people WHERE id=?", (pid,))
+    return back(request, f"{p['name']} ist entfernt. Die Einträge im Verlauf bleiben.", "/personen")
 
 
 @app.post("/ich")
-def set_me(request: Request, who: str = Form(""), con=CON):
-    response = back(request, f"Einträge auf diesem Gerät laufen jetzt auf {who}." if who else "")
-    response.set_cookie(auth.PERSON, quote(who[:40]), max_age=auth.YEAR, samesite="lax")
+def set_me(request: Request, who: int = Form(), con=CON):
+    p = person_or_error(con, who)
+    response = back(request, f"Einträge auf diesem Gerät laufen jetzt auf {p['name']}.")
+    remember_person(response, who)
     return response
 
 

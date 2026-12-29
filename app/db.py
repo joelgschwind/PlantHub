@@ -66,6 +66,12 @@ CREATE TABLE readings (
   place_id INTEGER REFERENCES places(id) ON DELETE CASCADE, kind TEXT NOT NULL, value REAL NOT NULL,
   unit TEXT NOT NULL, at TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manuell');
 CREATE INDEX readings_plant ON readings(plant_id, kind, at);
+""", """
+-- AUTOINCREMENT never reuses an id, so the phone of a removed person cannot turn into someone new.
+CREATE TABLE people_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE);
+INSERT INTO people_new SELECT id, name FROM people;
+DROP TABLE people;
+ALTER TABLE people_new RENAME TO people;
 """]
 
 

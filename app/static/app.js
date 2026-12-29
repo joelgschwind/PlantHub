@@ -31,7 +31,7 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (button) button.disabled = true;
   try {
-    const answer = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
+    const answer = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form, e.submitter)) });
     if (!answer.ok) throw new Error(answer.status);
     const page = new DOMParser().parseFromString(await answer.text(), "text/html");
     const open = $("dialog[open]");
@@ -212,8 +212,22 @@ function setupNew() {
   });
 }
 
+function setupNames() {
+  const add = $("#addname");
+  if (!add) return;
+  add.hidden = false;
+  add.addEventListener("click", () => {
+    const label = document.createElement("label"), input = document.createElement("input");
+    input.name = "names";
+    input.maxLength = 40;
+    label.append("Weitere Person", input);
+    $("#names").append(label);
+    input.focus();
+  });
+}
+
 function setup() {
-  setupList(); setupPlace(); setupNew(); showTab(); showDay();
+  setupList(); setupPlace(); setupNew(); setupNames(); showTab(); showDay();
 }
 
 // Links such as /pflanzen/3#umtopfen or /einstellungen#backup open the right part.

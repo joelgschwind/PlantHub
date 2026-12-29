@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}
 {% block title %}{{ p.name }} bearbeiten{% endblock %}
 {% block main %}
-<header class="top"><p><a href="/pflanzen/{{ p.id }}">Zurück</a></p><h1>{{ p.name }} bearbeiten</h1></header>
+<div class="narrow">{{ m.head(p.name ~ " bearbeiten", "/pflanzen/%s" % p.id) }}
 <form method="post" class="stack">
 <label>Name<input name="name" value="{{ p.name }}" required maxlength="80"></label>
 <div class="pair"><label>Art<input name="species" value="{{ p.species }}"></label><label>Botanischer Name<input name="botanical" value="{{ p.botanical }}"></label></div>
@@ -23,13 +23,13 @@
 <label>Gekauft bei<input name="acquired_from" value="{{ p.acquired_from }}"></label>
 <label>Schlagwörter, mit Komma getrennt<input name="tags" value="{{ p.tags }}" placeholder="hängend, Steckling"></label>
 <label>Notiz<textarea name="note" rows="3">{{ p.note }}</textarea></label>
-<button class="primary">Speichern</button></form>
+<div class="bar"><button class="primary">{{ m.icon("check") }}Speichern</button></div></form>
 
-<section><h2>Aufgaben</h2>{% for t in tasks %}<details class="panel"><summary>{{ t.title }}{{ ' (aus)' if not t.active }}</summary>
+<section><h2>Aufgaben</h2>{% for t in tasks %}<details class="fold"><summary>{{ t.title }}{{ ' (aus)' if not t.active }}{{ m.icon("chevron-right") }}</summary>
 <form method="post" action="/aufgaben/{{ t.id }}/bearbeiten" class="stack" data-swap><div class="pair"><label>Alle … Tage<input name="interval_days" inputmode="numeric" value="{{ t.interval_days }}"></label><label>Nächstes Mal<input type="date" name="next_due" value="{{ t.next_due }}"></label></div>
-{{ m.months('months', t.months, 'Aktive Monate') }}<label class="tick"><input type="checkbox" name="active" value="1"{% if t.active %} checked{% endif %}>Aktiv</label><button>Aufgabe speichern</button></form>
-{% if t.kind == 'eigene' %}{{ m.post('/aufgaben/%s/loeschen' % t.id, 'Aufgabe löschen', 'link', {}, 'Aufgabe löschen?') }}{% endif %}</details>{% endfor %}</section>
+{{ m.months('months', t.months, 'Aktive Monate') }}<label class="tick"><input type="checkbox" name="active" value="1"{% if t.active %} checked{% endif %}>Aktiv</label><button class="soft">Aufgabe speichern</button></form>
+{% if t.kind == 'eigene' %}{{ m.post('/aufgaben/%s/loeschen' % t.id, 'Aufgabe löschen', 'text', {}, 'Aufgabe löschen?') }}{% endif %}</details>{% endfor %}</section>
 
-<details class="panel"><summary>Kategorie wechseln</summary><form method="post" action="/pflanzen/{{ p.id }}/kategorie" class="stack" data-confirm="Giesswerte und Pflegeplan durch die Werte der neuen Kategorie ersetzen?"><label>Neue Kategorie<select name="category_id">{% for c in categories %}<option value="{{ c.id }}"{% if c.id == p.category_id %} selected{% endif %}>{{ c.icon }} {{ c.name }}</option>{% endfor %}</select></label><p class="note">Name, Fotos, Platz und Verlauf bleiben. Gelernte Abstände gehen verloren.</p><button>Kategorie übernehmen</button></form></details>
-<details class="panel"><summary>Ins Archiv</summary><form method="post" action="/pflanzen/{{ p.id }}/archiv" class="stack"><label>Grund<input name="reason" placeholder="z. B. verschenkt, eingegangen"></label><button>Archivieren</button></form></details>
+<details class="fold"><summary>Kategorie wechseln{{ m.icon("chevron-right") }}</summary><form method="post" action="/pflanzen/{{ p.id }}/kategorie" class="stack" data-confirm="Giesswerte und Pflegeplan durch die Werte der neuen Kategorie ersetzen?"><label>Neue Kategorie<select name="category_id">{% for c in categories %}<option value="{{ c.id }}"{% if c.id == p.category_id %} selected{% endif %}>{{ c.icon }} {{ c.name }}</option>{% endfor %}</select></label><p class="note">Name, Fotos, Platz und Verlauf bleiben. Gelernte Abstände gehen verloren.</p><button class="soft">Kategorie übernehmen</button></form></details>
+<details class="fold"><summary>Ins Archiv{{ m.icon("chevron-right") }}</summary><form method="post" action="/pflanzen/{{ p.id }}/archiv" class="stack"><label>Grund<input name="reason" placeholder="z. B. verschenkt, eingegangen"></label><button class="soft">Archivieren</button></form></details></div>
 {% endblock %}

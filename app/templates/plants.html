@@ -1,15 +1,15 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}
 {% block title %}Pflanzen – PlantHub{% endblock %}
 {% block main %}
-<header class="top"><h1>{{ 'Archiv' if archived else 'Pflanzen' }}</h1><p>{{ items|length }} {{ 'Pflanze' if items|length == 1 else 'Pflanzen' }}</p></header>
-{% if items|length > 6 %}<div class="filter"><input type="search" id="q" placeholder="Suchen" aria-label="Suchen">
-<select id="room" aria-label="Raum"><option value="">Alle Räume</option>{% for r in rooms %}<option>{{ r }}</option>{% endfor %}</select></div>{% endif %}
-<div class="grid">
-{% for p in items %}
+{{ m.head('Archiv' if archived else 'Pflanzen', '/pflanzen' if archived else '') }}
+{% if items|length > 4 %}<div class="tools"><label class="search">{{ m.icon('search') }}<input type="search" id="q" placeholder="{{ items|length }} Pflanzen durchsuchen" aria-label="Pflanzen durchsuchen"></label>
+{% if rooms|length > 1 %}<div class="chips" id="rooms"><button type="button" aria-pressed="true" data-room="">Alle</button>{% for r in rooms %}<button type="button" aria-pressed="false" data-room="{{ r }}">{{ r }}</button>{% endfor %}</div>{% endif %}</div>{% endif %}
+<div class="grid">{% for p in items %}
 <a class="tile" href="/pflanzen/{{ p.id }}" data-room="{{ p.room or p.place or '' }}" data-text="{{ (p.name ~ ' ' ~ p.species ~ ' ' ~ p.botanical ~ ' ' ~ p.category ~ ' ' ~ p.tags)|lower }}">
-{{ m.thumb(p, 'wide') }}<strong>{{ p.name }}</strong>
-<small>{% if archived %}{{ p.archive_reason or 'archiviert' }}, {{ p.archived_on|day }}{% elif p.status == 'krank' %}<b class="badge bad">krank</b>{% elif p.id in dormant %}Winterpause{% elif p.next_check <= today().isoformat() %}<b class="badge due">heute prüfen</b>{% else %}prüfen {{ p.next_check|rel }}{% endif %}</small></a>
-{% endfor %}</div>
-{% if not items %}<p class="empty">{{ 'Das Archiv ist leer.' if archived else 'Noch keine Pflanzen.' }}</p>{% endif %}
-<p class="foot">{% if archived %}<a href="/pflanzen">Aktive Pflanzen</a>{% else %}<a href="/pflanzen?archiv=1">Archiv ansehen</a>{% endif %}</p>
+<span class="shot">{{ m.thumb(p, 'fill') }}{% if not archived %}{% if p.status == 'krank' %}<b class="flag bad">krank</b>{% elif p.id in dormant %}<b class="flag">Winterpause</b>{% elif p.next_check <= today().isoformat() %}<b class="flag due">heute</b>{% endif %}{% endif %}</span>
+<b>{{ p.name }}</b><small>{% if archived %}{{ p.archive_reason or 'Archiviert' }}, {{ p.archived_on|day }}{% else %}{{ m.place_of(p) }}{% endif %}</small>
+{% if not archived and p.id not in dormant %}<span class="level" style="--l:{{ level(p) }}%" aria-hidden="true"></span><small class="when">{{ 'Heute prüfen' if p.next_check <= today().isoformat() else 'Prüfen ' ~ (p.next_check|rel) }}</small>{% endif %}</a>{% endfor %}</div>
+<p class="empty" id="nohits" hidden>Keine Pflanze passt zu deiner Suche.</p>
+{% if not items %}<section class="welcome">{{ m.art('unbekannt') }}<h2>{{ 'Das Archiv ist leer' if archived else 'Noch keine Pflanzen' }}</h2>{% if not archived %}<a class="button primary" href="/pflanzen/neu">{{ m.icon('plus') }}Erste Pflanze anlegen</a>{% endif %}</section>{% endif %}
+{% if not archived %}<p class="foot"><a href="/pflanzen?archiv=1">Archiv ansehen</a></p>{% endif %}
 {% endblock %}

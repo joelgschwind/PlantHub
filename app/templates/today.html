@@ -1,66 +1,61 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}
 {% block title %}Heute – PlantHub{% endblock %}
+{% macro taskicon(k) %}{{ m.icon({'duengen':'flask-conical','umtopfen':'shovel','schneiden':'scissors','schaedlinge':'search','blaetter':'sparkles','fotorunde':'camera','spuelen':'droplets'}.get(k,'list-checks')) }}{% endmacro %}
 {% block main %}
-<header class="top"><p>{{ v.day|weekday }}, {{ v.day|day }}</p>
-<h1>{% if v.water_count %}{{ v.water_count }} {{ 'Pflanze' if v.water_count == 1 else 'Pflanzen' }} prüfen{% elif v.total %}Heute ist kein Giesstag{% else %}Willkommen{% endif %}</h1>
-{% if weather %}<p class="weather">Draussen {{ weather.min|round|int }} bis {{ weather.max|round|int }} °C{% if weather.rain %}, {{ weather.rain|round(1) }} mm Regen{% endif %}</p>{% endif %}
+<header class="hero-today">
+<div class="ht"><p>{{ v.day|weekday }}, {{ v.day|day }}{% if weather %}<span class="weather">{{ m.icon('cloud-sun') }}{{ weather.min|round|int }} bis {{ weather.max|round|int }} °C{% if weather.rain %}, {{ weather.rain|round(1) }} mm{% endif %}</span>{% endif %}</p>
+<h1>{% if v.water_count %}{{ v.water_count }} {{ 'Pflanze' if v.water_count == 1 else 'Pflanzen' }} prüfen{% elif not v.total %}Willkommen bei PlantHub{% elif v.tasks or v.problems %}Giessen ist erledigt{% else %}Heute ist alles erledigt{% endif %}</h1></div>
+{% if v.total %}<div class="week" role="tablist" aria-label="Diese Woche">
+{% for d in week %}{% set n = v.water_count if loop.first else d.water|length %}<button type="button" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" data-day="{{ loop.index0 }}" aria-label="{{ d.day|weekday }}, {{ d.day|day }}: {{ n }} {{ 'Pflanze' if n == 1 else 'Pflanzen' }}"><span>{{ 'Heute' if loop.first else (d.day|weekday)[:2] }}</span><b>{{ d.day.day }}</b><i class="{{ 'on' if n }}">{{ n or '' }}</i></button>{% endfor %}
+</div>{% endif %}
 </header>
-{% if backup_error %}<p class="alert">Das letzte Backup ist fehlgeschlagen. <a href="/einstellungen#backup">Ansehen</a></p>{% endif %}
+{% if backup_error %}<a class="alert" href="/einstellungen#backup">{{ m.icon('triangle-alert') }}<span>Das letzte Backup ist fehlgeschlagen. Ansehen</span></a>{% endif %}
 
 {% if not v.total %}
-<section class="panel">
-<h2>In zwei Schritten zum ersten Giessplan</h2>
-<ol class="steps"><li>{% if places %}Platz angelegt ✓{% else %}<a href="/plaetze/neu">Ersten Platz anlegen</a>, z. B. «Fensterbank, Wohnzimmer»{% endif %}</li>
-<li><a href="/pflanzen/neu">Erste Pflanze anlegen</a> mit Foto, Name und Kategorie</li></ol></section>
-{% endif %}
-
+<section class="welcome">{{ m.art('unbekannt') }}
+<h2>In zwei Schritten zum Giessplan</h2>
+<div class="rows">
+{% if places %}<div class="row done"><span class="ric">{{ m.icon('check') }}</span><span class="rt"><b>Platz angelegt</b></span></div>{% else %}{{ m.row('/plaetze/neu','house','Ersten Platz anlegen','Zum Beispiel Fensterbank im Wohnzimmer') }}{% endif %}
+{{ m.row('/pflanzen/neu','leaf','Erste Pflanze anlegen','Foto, Name und Kategorie genügen') }}</div></section>
+{% else %}
+<div class="cols"><div>
+<div data-panel="0">
 {% for room, plants in v.water.items() %}
-<section>
-<div class="sectionhead"><h2>{{ room }}</h2>
-{% if plants|length > 1 %}<details class="batch"><summary>Mehrere giessen</summary>
-<form method="post" action="/raum-giessen" data-swap class="panel">
-{% for p in plants %}<label class="tick"><input type="checkbox" name="ids" value="{{ p.id }}" checked>{{ p.name }}</label>{% endfor %}
-<button class="water">Alle Angewählten gegossen</button></form></details>{% endif %}</div>
-{% for p in plants %}
-<article class="card">
-<a class="who" href="/pflanzen/{{ p.id }}">{{ m.thumb(p) }}<span><strong>{{ p.name }}</strong>
-<small>{{ p.place or '' }}{% if p.last_watered %}{{ ' · ' if p.place }}zuletzt {{ p.last_watered|rel }}{% endif %}</small></span></a>
-<p class="rule">{{ p.rule }}{% if p.amount %} · {{ p.amount }}{% endif %}</p>
-<div class="answers">
-{{ m.post('/pflanzen/%s/giessen' % p.id, 'Gegossen', 'water', {'answer':'ok'}) }}
-{{ m.post('/pflanzen/%s/giessen' % p.id, 'Noch feucht', '', {'answer':'moist'}) }}
+<section><div class="sec"><h2>{{ room }}</h2>{% if plants|length > 1 %}<button type="button" class="text" data-open="room{{ loop.index }}">Alle gegossen</button>{% endif %}</div>
+<div class="due-list">{% for p in plants %}
+<article class="due" style="view-transition-name:due-{{ p.id }}">
+<a class="due-main" href="/pflanzen/{{ p.id }}">{{ m.thumb(p, 'large') }}<span class="due-text"><b>{{ p.name }}</b><small>{{ p.place or 'Noch kein Platz' }}</small><span class="test">{{ m.pot(p.rule) }}<span>{{ soil_test(p.rule).text }}{% if p.amount %}<small>{{ p.amount }}</small>{% endif %}</span></span></span></a>
+<button type="button" class="round more" data-open="due{{ p.id }}" aria-label="Weitere Antworten für {{ p.name }}">{{ m.icon('ellipsis') }}</button>
+<div class="two">{{ m.post('/pflanzen/%s/giessen' % p.id, 'Gegossen', 'water', {'answer':'ok'}, ic='droplet') }}{{ m.post('/pflanzen/%s/giessen' % p.id, 'Noch feucht', 'soft', {'answer':'moist'}) }}</div>
+{% call m.sheet('due%s' % p.id, p.name) %}<p class="note">{{ p.rule }}. {% if p.last_watered %}Zuletzt gegossen {{ p.last_watered|rel }}.{% endif %}</p><div class="stack">
+{{ m.post('/pflanzen/%s/giessen' % p.id, 'Gegossen, war viel zu trocken', 'soft', {'answer':'dry'}, ic='flame') }}
+{{ m.post('/pflanzen/%s/giessen' % p.id, 'Morgen wieder erinnern', 'soft', {'answer':'later'}, ic='clock') }}
+<a class="button soft" href="/pflanzen/{{ p.id }}">{{ m.icon('leaf') }}Pflanze ansehen</a></div>{% endcall %}
+</article>{% endfor %}</div>
+{% if plants|length > 1 %}{% call m.sheet('room%s' % loop.index, room) %}<p class="note">Entferne den Haken bei Pflanzen, die du nicht gegossen hast.</p><form method="post" action="/raum-giessen" data-swap class="stack">
+<div class="checks">{% for p in plants %}<label class="tick"><input type="checkbox" name="ids" value="{{ p.id }}" checked>{{ p.name }}</label>{% endfor %}</div><button class="water">{{ m.icon('droplet') }}Als gegossen eintragen</button></form>{% endcall %}{% endif %}
+</section>{% endfor %}
+
+{% if v.problems %}<section><h2>Behandlung wiederholen</h2><div class="rows">
+{% for r in v.problems %}<div class="row">{{ m.thumb(r) }}<a class="rt" href="/pflanzen/{{ r.plant_id }}"><b>{{ r.name }}</b><small>{{ r.treatment or r.symptom }}</small></a>{{ m.post('/probleme/%s/behandelt' % r.id, 'Erledigt', 'soft small') }}</div>{% endfor %}</div></section>{% endif %}
+
+{% if v.tasks %}<section><h2>Ausserdem</h2><div class="rows">
+{% for t in v.tasks %}<div class="row" style="view-transition-name:task-{{ t.id }}"><button type="button" class="open" data-open="task{{ t.id }}"><span class="ric">{{ taskicon(t.kind) }}</span><span class="rt"><b>{{ t.title.split(':')[0] }}</b><small>{{ t.plant.name if t.plant else 'Alle Pflanzen' }}</small></span></button>
+{% if t.kind == 'umtopfen' %}<button type="button" class="soft small" data-open="task{{ t.id }}">Ansehen</button>{% else %}{{ m.post('/aufgaben/%s' % t.id, 'Erledigt', 'soft small', {'action':'done'}) }}{% endif %}
+{% call m.sheet('task%s' % t.id, t.title.split(':')[0]) %}<p>{% if t.kind == 'duengen' %}{{ (t.plant.product ~ (', ' ~ t.plant.product_dose if t.plant.product_dose else '')) if t.plant.product else t.note }}. Nur auf feuchte Erde geben.{% else %}{{ t.note or (t.title.split(':')[1]|trim|upfirst if ':' in t.title else '') }}{% endif %}</p><div class="stack">
+{% if t.kind == 'umtopfen' %}<a class="button primary" href="/pflanzen/{{ t.plant.id }}#umtopfen">{{ m.icon('shovel') }}Umtopfen eintragen</a>{% else %}{{ m.post('/aufgaben/%s' % t.id, 'Erledigt', 'primary', {'action':'done'}, ic='check') }}{% endif %}
+{{ m.post('/aufgaben/%s' % t.id, 'In 3 Tagen erinnern', 'soft', {'action':'later'}, ic='clock') }}
+{% if t.plant %}{{ m.post('/aufgaben/%s' % t.id, 'Diesmal nicht nötig', 'soft', {'action':'skip'}, ic='x') }}<a class="button soft" href="/pflanzen/{{ t.plant.id }}">{{ m.icon('leaf') }}{{ t.plant.name }} ansehen</a>{% endif %}</div>{% endcall %}</div>{% endfor %}</div></section>{% endif %}
+
+{% if not v.water_count and not v.tasks and not v.problems %}<section class="alldone">{{ m.art('tropisch') }}<p>{% if ahead %}Weiter geht es {{ ahead[0].next_check|rel }} mit {{ ahead[0].name }}.{% else %}Zurzeit steht nichts an.{% endif %}</p></section>{% endif %}
 </div>
-<div class="answers minor">
-{{ m.post('/pflanzen/%s/giessen' % p.id, 'Gegossen, war zu trocken', 'link', {'answer':'dry'}) }}
-{{ m.post('/pflanzen/%s/giessen' % p.id, 'Morgen', 'link', {'answer':'later'}) }}
-</div></article>
-{% endfor %}</section>
-{% endfor %}
-
-{% if v.problems %}<section><h2>Behandlung wiederholen</h2>
-{% for r in v.problems %}<article class="card row"><a class="who" href="/pflanzen/{{ r.plant_id }}">{{ m.thumb(r) }}<span><strong>{{ r.name }}</strong><small>{{ r.treatment or r.symptom }}</small></span></a>
-{{ m.post('/probleme/%s/behandelt' % r.id, 'Erledigt', '') }}</article>{% endfor %}</section>{% endif %}
-
-{% if v.tasks %}<section><h2>Auch fällig</h2>
-{% for t in v.tasks %}
-<article class="card">
-{% if t.plant %}<a class="who" href="/pflanzen/{{ t.plant.id }}">{{ m.thumb(t.plant) }}<span><strong>{{ t.title }}</strong><small>{{ t.plant.name }}</small></span></a>
-{% else %}<div class="who"><span class="thumb" aria-hidden="true">🔎</span><span><strong>{{ t.title.split(':')[0] }}</strong><small>Alle Pflanzen{% if ':' in t.title %} · {{ t.title.split(':')[1] }}{% endif %}</small></span></div>{% endif %}
-{% if t.kind == 'duengen' %}<p class="rule">{{ (t.plant.product ~ (', ' ~ t.plant.product_dose if t.plant.product_dose else '')) if t.plant.product else t.note }} · nur auf feuchte Erde</p>
-{% elif t.note %}<p class="rule">{{ t.note }}</p>{% endif %}
-<div class="answers">
-{% if t.kind == 'umtopfen' %}<a class="button" href="/pflanzen/{{ t.plant.id }}#umtopfen">Umtopfen</a>
-{% else %}{{ m.post('/aufgaben/%s' % t.id, 'Erledigt', 'primary', {'action':'done'}) }}{% endif %}
-{{ m.post('/aufgaben/%s' % t.id, 'Später', '', {'action':'later'}) }}
-{% if t.plant %}{{ m.post('/aufgaben/%s' % t.id, 'Nicht nötig', '', {'action':'skip'}) }}{% endif %}
-</div></article>{% endfor %}</section>{% endif %}
-
-{% if tip %}<aside class="tip"><p>{{ tip.text }}</p><a href="/pflanzen/{{ tip.plant.id }}">Tipp für {{ tip.plant.name }}</a></aside>{% endif %}
-
-{% if ahead and v.water_count < 4 %}<section><h2>Als Nächstes</h2><ul class="lines">
-{% for p in ahead %}<li><a href="/pflanzen/{{ p.id }}">{{ p.name }}</a><span>{{ p.next_check|rel }}</span></li>{% endfor %}</ul></section>{% endif %}
-
-{% if v.done %}<section><h2>Heute eingetragen</h2><ul class="lines">
-{% for e in v.done %}<li><span>{{ e.name ~ ': ' if e.name }}{{ e.title.split(':')[0] if not e.name else e.title }}{% if e.person %} <small>{{ e.person }}</small>{% endif %}</span>
-{{ m.post('/rueckgaengig/%s' % e.id, 'Rückgängig', 'link') }}</li>{% endfor %}</ul></section>{% endif %}
+{% for d in week[1:] %}<div data-panel="{{ loop.index }}" hidden><section><h2>{{ d.day|weekday }}, {{ d.day|day }}</h2>
+{% if d.water or d.tasks %}<div class="rows">{% for p in d.water %}{{ m.plantrow(p, soil_test(p.rule).text) }}{% endfor %}{% for t in d.tasks %}<div class="row"><span class="ric">{{ taskicon(t.kind) }}</span><span class="rt"><b>{{ t.title.split(':')[0] }}</b><small>{{ t.plant.name if t.plant else 'Alle Pflanzen' }}</small></span></div>{% endfor %}</div><p class="note">Voraussichtlich. Deine Antworten verschieben den Plan.</p>{% else %}<p class="empty">An diesem Tag steht nichts an.</p>{% endif %}</section></div>{% endfor %}
+</div>
+<aside>
+{% if tip %}<section class="tip">{{ m.icon('lightbulb') }}<div><p>{{ tip.text }}</p><a href="/pflanzen/{{ tip.plant.id }}">Tipp für {{ tip.plant.name }}</a></div></section>{% endif %}
+{% if ahead and (v.water_count or v.tasks) %}<section><h2>Als Nächstes</h2><div class="rows">{% for p in ahead %}{{ m.plantrow(p, m.place_of(p), p.next_check|rel) }}{% endfor %}</div></section>{% endif %}
+{% if v.done %}<section><h2>Heute eingetragen</h2><ul class="plain">{% for e in v.done %}<li><span><b>{{ e.name or e.title.split(':')[0] }}</b><small>{{ e.title if e.name else 'Alle Pflanzen' }}{{ ', ' ~ e.person if e.person }}</small></span>{{ m.post('/rueckgaengig/%s' % e.id, 'Rückgängig', 'text') }}</li>{% endfor %}</ul></section>{% endif %}
+</aside></div>
+{% endif %}
 {% endblock %}

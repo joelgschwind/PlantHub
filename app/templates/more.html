@@ -1,9 +1,9 @@
-{% extends "base.html" %}{% block title %}Mehr – PlantHub{% endblock %}
-{% block main %}
-<header class="top"><h1>Mehr</h1></header>
-{% if people|length > 1 %}<form method="post" action="/ich" class="panel"><label>Einträge auf diesem Gerät als<select name="who" data-autosubmit>{% if person not in people %}<option value="">Bitte wählen</option>{% endif %}{% for n in people %}<option{% if n == person %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></form>{% endif %}
-<ul class="menu">
-{% for href, a, b in [('/plaetze','Plätze','Räume, Licht und wer wo steht'),('/ferien','Ferien','Giessplan für die Nachbarn'),('/kategorien','Kategorien','Startwerte ansehen und ändern'),('/duenger','Dünger','Produkte und Dosierung'),('/pflanzen?archiv=1','Archiv','Frühere Pflanzen'),('/einstellungen','Einstellungen','Erinnerungen, Wetter, Backup')] %}
-<li><a href="{{ href }}"><strong>{{ a }}</strong><small>{{ b }}</small></a></li>{% endfor %}</ul>
-<form method="post" action="/logout" class="foot"><button class="link">Auf diesem Gerät abmelden</button></form>
+{% extends "base.html" %}{% import "_macros.html" as m with context %}{% block title %}Mehr – PlantHub{% endblock %}
+{% block main %}<div class="narrow">
+{{ m.head('Mehr') }}
+{% if people|length > 1 %}<form method="post" action="/ich" class="who"><fieldset class="chips"><legend>Dieses Gerät gehört</legend>{% for n in people %}<button name="who" value="{{ n }}" aria-pressed="{{ 'true' if n == person else 'false' }}">{{ n }}</button>{% endfor %}</fieldset></form>{% endif %}
+<section><h2>Zuhause</h2><div class="rows">{{ m.row('/plaetze','house','Plätze','Räume, Licht und wer wo steht') }}{{ m.row('/ferien','plane','Ferien','Giessplan für die Nachbarn') }}</div></section>
+<section><h2>Pflege</h2><div class="rows">{{ m.row('/kategorien','layout-grid','Kategorien','Startwerte ansehen und ändern') }}{{ m.row('/duenger','flask-conical','Dünger','Produkte und Dosierung') }}{{ m.row('/pflanzen?archiv=1','archive','Archiv','Frühere Pflanzen') }}</div></section>
+<section><h2>Einstellungen</h2><div class="rows">{{ m.row('/einstellungen#erinnerung','bell','Erinnerungen') }}{{ m.row('/einstellungen#wetter','cloud-sun','Wetter') }}{{ m.row('/einstellungen#erkennen','scan-search','Pflanzen erkennen') }}{{ m.row('/einstellungen#runden','repeat','Runden für alle Pflanzen') }}{{ m.row('/einstellungen#backup','hard-drive-download','Backup') }}{{ m.row('/einstellungen#haushalt','users','Haushalt und Passwort') }}</div></section>
+<form method="post" action="/logout" class="foot"><button class="text">{{ m.icon('log-out') }}Auf diesem Gerät abmelden</button></form></div>
 {% endblock %}

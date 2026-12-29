@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}
 {% block title %}{{ c.name }}{% endblock %}
 {% block main %}
-<header class="top"><p><a href="/kategorien">Zurück</a></p><h1>{{ 'Kopie von ' if copy }}{{ c.name }}</h1></header>
+<div class="narrow">{{ m.head(('Kopie von ' if copy else '') ~ c.name, '/kategorien') }}
 <form method="post" action="/kategorien/{{ c.id }}" class="stack">{% if copy %}<input type="hidden" name="copy" value="1">{% endif %}
 <div class="pair"><label>Name<input name="name" value="{{ 'Meine ' if copy }}{{ c.name }}" required></label><label>Symbol<input name="icon" value="{{ c.icon }}"></label></div>
 <label>Beispiele<input name="examples" value="{{ c.examples }}"></label>
@@ -15,6 +15,6 @@
 {{ m.months('repot_months', c.repot_months, 'Umtopfen in') }}
 <fieldset class="months"><legend>Schneiden in (nichts gewählt = nie)</legend>{% for x in MONTHS %}<label><input type="checkbox" name="prune_months" value="{{ loop.index }}"{% if loop.index|string in c.prune_months.split(',') %} checked{% endif %}><span>{{ x }}</span></label>{% endfor %}</fieldset>
 <label>Hinweis<input name="care_note" value="{{ c.care_note }}"></label>
-<button class="primary">{{ 'Eigene Kategorie anlegen' if copy else 'Speichern' }}</button></form>
-{% if not copy %}<div class="answers foot"><a class="button" href="/kategorien/{{ c.id }}?kopie=1">Als Vorlage kopieren</a>{% if not c.key %}{{ m.post('/kategorien/%s/loeschen' % c.id, 'Löschen', 'danger', {}, 'Kategorie löschen?', False) }}{% endif %}</div>{% endif %}
+<div class="bar"><button class="primary">{{ 'Eigene Kategorie anlegen' if copy else 'Speichern' }}</button></div></form>
+{% if not copy %}<div class="stack foot"><a class="button soft" href="/kategorien/{{ c.id }}?kopie=1">Als Vorlage kopieren</a>{% if not c.key %}{{ m.post('/kategorien/%s/loeschen' % c.id, 'Löschen', 'danger', {}, 'Kategorie löschen?', False) }}{% endif %}</div>{% endif %}</div>
 {% endblock %}

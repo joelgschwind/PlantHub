@@ -329,7 +329,7 @@ def today_view(con, day=None):
                 continue  # never feed dry soil, new, sick or freshly repotted plants
         tasks.append({**t, "plant": p})
     problems = [dict(r) for r in db.rows(
-        con, "SELECT r.*, p.name, p.photo, c.icon FROM problems r JOIN plants p ON p.id=r.plant_id "
+        con, "SELECT r.*, p.name, p.photo, c.icon, c.key AS cat_key FROM problems r JOIN plants p ON p.id=r.plant_id "
              "JOIN categories c ON c.id=p.category_id "
              "WHERE r.closed IS NULL AND r.next_due<=? AND p.archived_on IS NULL", iso)]
     done = [dict(r) for r in db.rows(

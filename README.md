@@ -3,6 +3,8 @@
 A private plant hub for your home. It runs on a Raspberry Pi, opens in the browser of any phone in
 your network, and tells you each day which plants to check. The app itself is in German.
 
+![Today, plant page, plant list and calendar on a phone](docs/screens.png)
+
 - **Check first, then water.** You answer "Gegossen", "Noch feucht" or "war zu trocken", and the
   interval of that plant adjusts, separately for summer and winter.
 - **14 categories with default values**, from tropical plants to balcony flowers. Editable, and you can add your own.
@@ -106,6 +108,8 @@ docker compose exec planthub python -m app.auth reset
 | `app/jobs.py` | Reminder, weather, frost alert, backup |
 | `app/online.py` | ntfy, Open-Meteo, Pl@ntNet |
 | `app/db.py` | SQLite tables and migrations |
+| `app/static/style.css` | Design: colours and sizes are at the top |
+| `app/static/sprite.svg` | Icons (Lucide, ISC license) and plant illustrations |
 
 Python 3.13 with FastAPI, SQLite and server-rendered pages. No build step.
 
@@ -117,5 +121,7 @@ uvicorn app.main:app --reload --port 8080
 ```
 
 Planned next: MQTT sensors (the `readings` table is ready), a wall display view, QR stickers.
+
+The font is Schibsted Grotesk (SIL Open Font License).
 
 Default values and toxicity notes come from common practice and carry no guarantee.

@@ -1,7 +1,7 @@
-{% extends "base.html" %}{% block title %}Plätze – PlantHub{% endblock %}
+{% extends "base.html" %}{% import "_macros.html" as m with context %}{% block title %}Plätze – PlantHub{% endblock %}
 {% block main %}
-<header class="top"><h1>Plätze</h1></header>
-{% for pl in places %}<article class="card"><a class="who" href="/plaetze/{{ pl.id }}"><span class="light l{{ pl.light }}" aria-hidden="true"></span><span><strong>{{ pl.room ~ ' · ' if pl.room }}{{ pl.name }}</strong><small>{{ LIGHT[pl.light] }}{{ ', draussen' if pl.outdoor }}{{ ', regengeschützt' if pl.covered }}{{ ', Heizkörper' if pl.heater }}</small></span></a>
-{% if here.get(pl.id) %}<p class="chips">{% for p, issue in here[pl.id] %}<a class="badge{{ ' due' if issue }}" href="/pflanzen/{{ p.id }}">{{ p.name }}{{ ' – Platz prüfen' if issue }}</a>{% endfor %}</p>{% endif %}</article>{% else %}<p class="empty">Noch keine Plätze. Ein Platz ist zum Beispiel «Fensterbank im Schlafzimmer».</p>{% endfor %}
-<p><a class="button primary" href="/plaetze/neu">Neuer Platz</a></p>
+{{ m.head('Plätze', '/mehr') }}
+<div class="places">{% for pl in places %}<article class="place"><a class="row" href="/plaetze/{{ pl.id }}"><span class="light l{{ pl.light }}">{{ m.icon('sun') }}</span><span class="rt"><b>{{ pl.name }}{{ ', ' ~ pl.room if pl.room }}</b><small>{{ LIGHT[pl.light]|upfirst }}{{ ', draussen' if pl.outdoor }}{{ ', regengeschützt' if pl.covered }}{{ ', Heizkörper' if pl.heater }}</small></span>{{ m.icon('chevron-right') }}</a>
+{% if here.get(pl.id) %}<p class="faces">{% for p, issue in here[pl.id] %}<a class="{{ 'warn' if issue }}" href="/pflanzen/{{ p.id }}">{{ m.thumb(p, 'tiny') }}{{ p.name }}{% if issue %}<span class="sr">, Platz passt nicht ganz</span>{{ m.icon('triangle-alert') }}{% endif %}</a>{% endfor %}</p>{% endif %}</article>{% else %}<p class="empty">Noch keine Plätze. Ein Platz ist zum Beispiel «Fensterbank im Schlafzimmer».</p>{% endfor %}</div>
+<a class="button primary" href="/plaetze/neu">{{ m.icon('plus') }}Neuer Platz</a>
 {% endblock %}

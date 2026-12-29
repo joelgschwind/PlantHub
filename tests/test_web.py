@@ -57,7 +57,7 @@ def test_foreign_site_cannot_post(web):
 
 def test_plant_life_cycle(web):
     r = new_plant(web)
-    assert r.url.path == "/pflanzen/1" and "giftig" in r.text and "Monstera deliciosa" in r.text
+    assert r.url.path == "/pflanzen/1" and "Giftig" in r.text and "Monstera deliciosa" in r.text
     assert "Monstera" in web.get("/").text
     r = web.post("/pflanzen/1/giessen", data={"answer": "ok"}, headers={"referer": "http://testserver/"})
     assert r.url.path == "/" and "Nächste Prüfung" in r.text and "Ana" in r.text

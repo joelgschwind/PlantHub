@@ -1,8 +1,22 @@
-{% macro thumb(p, size='') %}
-{%- if p.photo %}<img class="thumb {{ size }}" src="/foto/t_{{ p.photo }}" alt="" loading="lazy">{% else %}<span class="thumb {{ size }}" aria-hidden="true">{{ p.icon }}</span>{% endif -%}
-{% endmacro %}
+{% macro icon(name) %}<svg class="i" aria-hidden="true"><use href="/static/sprite.svg?v={{ version }}#i-{{ name }}"/></svg>{% endmacro %}
 
-{% macro place_of(p) %}{% if p.place %}{{ p.room ~ ' · ' if p.room }}{{ p.place }}{% else %}ohne Platz{% endif %}{% endmacro %}
+{% macro art(key, emoji='') %}{% if key %}<svg class="art" viewBox="0 0 96 96" aria-hidden="true"><use href="/static/sprite.svg?v={{ version }}#p-{{ key }}"/></svg>{% else %}<span class="art emoji" aria-hidden="true">{{ emoji }}</span>{% endif %}{% endmacro %}
+
+{# Photo of the plant, or the illustration of its category. #}
+{% macro thumb(p, size='') %}<span class="thumb {{ size }}">{% if p.photo %}<img src="/foto/t_{{ p.photo }}" alt="" loading="lazy">{% else %}{{ art(p.cat_key, p.icon) }}{% endif %}</span>{% endmacro %}
+
+{# Cut through the pot: light soil should be dry, dark soil may still be moist. The stick shows how deep to test. #}
+{% macro pot(rule) %}{% set t = soil_test(rule) %}{% if t.dry is not none %}{% set y = 14 + 40 * t.dry %}<svg class="pot" viewBox="0 0 64 64" aria-hidden="true"><path class="{{ 'soil' if t.dry else 'wet' }}" d="M10 14h44l-6 40H16z"/>{% if t.dry %}<path class="dry" d="M10 14h44l{{ -6 * t.dry }} {{ 40 * t.dry }}H{{ 10 + 6 * t.dry }}z"/><path class="stick" d="M32 4V{{ y - 2 }}"/>{% endif %}<path class="wall" d="M7 11l7 46h36l7-46"/></svg>{% endif %}{% endmacro %}
+
+{% macro sheet(id, title) %}<dialog id="{{ id }}" class="sheet" aria-label="{{ title }}"><div class="sheet-head"><h2>{{ title }}</h2><button type="button" class="round" data-close aria-label="Schliessen">{{ icon('x') }}</button></div>{{ caller() }}</dialog>{% endmacro %}
+
+{% macro row(href, ic, title, sub='') %}<a class="row" href="{{ href }}"><span class="ric">{{ icon(ic) }}</span><span class="rt"><b>{{ title }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span>{{ icon('chevron-right') }}</a>{% endmacro %}
+
+{% macro plantrow(p, sub, end='') %}<a class="row" href="/pflanzen/{{ p.id }}">{{ thumb(p) }}<span class="rt"><b>{{ p.name }}</b><small>{{ sub }}</small></span>{% if end %}<span class="end">{{ end }}</span>{% endif %}</a>{% endmacro %}
+
+{% macro head(title, back='', sub='') %}<header class="head">{% if back %}<a class="round" href="{{ back }}" aria-label="Zurück">{{ icon('chevron-left') }}</a>{% endif %}<div><h1>{{ title }}</h1>{% if sub %}<p>{{ sub }}</p>{% endif %}</div></header>{% endmacro %}
+
+{% macro place_of(p) %}{% if p.place %}{{ p.place }}{{ ', ' ~ p.room if p.room }}{% else %}Noch kein Platz{% endif %}{% endmacro %}
 
 {% macro months(name, value, label) %}
 <fieldset class="months"><legend>{{ label }}</legend>
@@ -11,10 +25,10 @@
 </fieldset>
 {% endmacro %}
 
-{% macro post(action, label, cls='', fields={}, confirm='', swap=True) %}
+{% macro post(action, label, cls='', fields={}, confirm='', swap=True, ic='') %}
 <form method="post" action="{{ action }}"{% if swap %} data-swap{% endif %}{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>
 {%- for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor -%}
-<button class="{{ cls }}">{{ label }}</button></form>
+<button class="{{ cls }}">{% if ic %}{{ icon(ic) }}{% endif %}{{ label }}</button></form>
 {% endmacro %}
 
 {% macro light_select(name, value, empty='') %}
@@ -24,7 +38,7 @@
 
 {% macro place_options(places, current) %}
 <option value="">Noch kein Platz</option>
-{% for pl in places %}<option value="{{ pl.id }}"{% if pl.id == current %} selected{% endif %}>{{ pl.room ~ ' · ' if pl.room }}{{ pl.name }}{{ ' (draussen)' if pl.outdoor }}</option>{% endfor %}
+{% for pl in places %}<option value="{{ pl.id }}"{% if pl.id == current %} selected{% endif %}>{{ pl.name }}{{ ', ' ~ pl.room if pl.room }}{{ ' (draussen)' if pl.outdoor }}</option>{% endfor %}
 {% endmacro %}
 
 {% macro material_select(current) %}

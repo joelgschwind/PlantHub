@@ -67,14 +67,41 @@ def f_num(v):
     return "" if v is None else f"{v:g}"
 
 
+def soil_test(rule):
+    """Turns a watering rule into a short instruction and the share of soil that should be dry."""
+    text = rule.lower()
+    cm = re.search(r"obersten ([\d–-]+) cm", text)
+    if "nie austrocknen" in text:
+        return {"dry": 0, "text": "Soll immer nass sein"}
+    if "silbrig" in text:
+        return {"dry": 0.5, "text": "Wurzeln silbrig? Dann tauchen"}
+    if "ganz" in text and "trocken" in text:
+        return {"dry": 1, "text": "Topf anheben: leicht heisst trocken"}
+    if "zwei drittel" in text:
+        return {"dry": 0.66, "text": "Tief fühlen, zum Beispiel mit einem Holzstab"}
+    if cm:
+        return {"dry": 0.32, "text": f"{cm[1]} cm tief fühlen"}
+    if "oberfläche" in text:
+        return {"dry": 0.12, "text": "Oberfläche antippen"}
+    return {"dry": None, "text": rule}
+
+
+def level(p):
+    """Rough water level in percent: how much of the time until the next check is left."""
+    left = (as_date(p["next_check"]) - today()).days
+    return max(6, min(100, round(100 * left / sv.interval_now(p))))
+
+
 def f_months(text):
     return ", ".join(MONTHS[m - 1] for m in care.month_list(text)) or "ganzes Jahr"
 
 
 templates.env.filters.update(day=f_day, rel=f_rel, num=f_num, months=f_months,
+                             upfirst=lambda t: t[:1].upper() + t[1:],
                              weekday=lambda d: DAYS[as_date(d).weekday()])
 templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS,
                              READINGS=READINGS, today=today, interval_now=sv.interval_now,
+                             soil_test=soil_test, level=level, DAYS=DAYS,
                              version=int((HERE / "static/style.css").stat().st_mtime))
 
 
@@ -83,11 +110,14 @@ def page(request, name, con=None, status=200, **ctx):
     ctx["person"] = person_of(request)
     flash = unquote(request.cookies.get("flash", ""))
     ctx["flash"], ctx["flash_error"] = flash.lstrip("!"), flash.startswith("!")
+    undo_id = request.cookies.get("undo", "")
+    ctx["undo_id"] = undo_id if flash and undo_id.isdigit() else ""
     if con is not None:
         ctx["people"] = [r["name"] for r in db.rows(con, "SELECT name FROM people ORDER BY id")]
     response = templates.TemplateResponse(request, name, ctx, status_code=status)
     if flash:
         response.delete_cookie("flash")
+        response.delete_cookie("undo")
     return response
 
 
@@ -139,7 +169,7 @@ async def user_error(request, exc):
     return back(request, str(exc), error=True)
 
 
-def back(request, message="", to=None, error=False):
+def back(request, message="", to=None, error=False, undo=None):
     """Returns to `to` or the page the form came from, with a short message."""
     ref = urlsplit(request.headers.get("referer", ""))
     target = to or (ref.path + ("?" + ref.query if ref.query else "") if ref.path else "/")
@@ -148,6 +178,8 @@ def back(request, message="", to=None, error=False):
     response = RedirectResponse(target, 303)
     if message:
         response.set_cookie("flash", quote(("!" if error else "") + message), max_age=20, samesite="lax")
+        if undo:  # adds an undo button to the message
+            response.set_cookie("undo", str(undo), max_age=20, samesite="lax")
     return response
 
 
@@ -267,8 +299,11 @@ def today_page(request: Request, con=CON):
                           "WHERE l.outdoor=1 AND p.archived_on IS NULL")
     alive = sv.plants(con)
     ahead = sorted((p for p in alive if p["next_check"] > today().isoformat()
-                    and not care.is_dormant(p["water_winter"], today())), key=lambda p: p["next_check"])[:5]
-    return page(request, "today.html", con, nav="today", v=view, tip=sv.tip_of_the_day(alive), ahead=ahead,
+                    and not care.is_dormant(p["water_winter"], today())), key=lambda p: p["next_check"])[:4]
+    plan = dict(sv.agenda(con, today(), 6))
+    week = [{"day": d, **plan.get(d, {"water": [], "tasks": []})}
+            for d in (today() + timedelta(days=n) for n in range(7))]
+    return page(request, "today.html", con, nav="today", v=view, tip=sv.tip_of_the_day(alive), ahead=ahead, week=week,
                 weather=weather.get(today().isoformat()) if outside else None,
                 places=db.one(con, "SELECT count(*) FROM places")[0],
                 backup_error=db.get(con, "backup_error"))
@@ -277,9 +312,10 @@ def today_page(request: Request, con=CON):
 @app.post("/pflanzen/{pid}/giessen")
 def water(request: Request, pid: int, answer: str = Form(), day: str = Form(""), note: str = Form(""),
           con=CON):
-    sv.check(con, pid, answer, past_day(day, "Datum"), person_of(request), note.strip())
+    entry = sv.check(con, pid, answer, past_day(day, "Datum"), person_of(request), note.strip())
     p = sv.plant(con, pid)
-    return back(request, f"{p['name']}: {sv.ANSWERS[answer]}. Nächste Prüfung {f_rel(p['next_check'])}.")
+    return back(request, f"{p['name']}: {sv.ANSWERS[answer]}. Nächste Prüfung {f_rel(p['next_check'])}.",
+                undo=entry)
 
 
 @app.post("/raum-giessen")
@@ -293,9 +329,9 @@ def water_room(request: Request, ids: list[int] = Form(default=[]), con=CON):
 
 @app.post("/aufgaben/{tid}")
 def task_action(request: Request, tid: int, action: str = Form(), con=CON):
-    sv.finish_task(con, tid, action, person=person_of(request))
+    entry = sv.finish_task(con, tid, action, person=person_of(request))
     t = db.one(con, "SELECT title, next_due FROM tasks WHERE id=?", tid)
-    return back(request, f"{t['title'].split(':')[0]}: wieder {f_rel(t['next_due'])}.")
+    return back(request, f"{t['title'].split(':')[0]}: wieder {f_rel(t['next_due'])}.", undo=entry)
 
 
 @app.post("/rueckgaengig/{eid}")
@@ -576,7 +612,10 @@ def calendar_page(request: Request, con=CON):
     for t in db.rows(con, "SELECT * FROM tasks WHERE active=1 AND kind IN ('duengen','umtopfen','schneiden')"):
         if t["plant_id"] in seasons:
             seasons[t["plant_id"]][t["kind"]] = care.month_list(t["months"]) or list(range(1, 13))
-    return page(request, "calendar.html", con, nav="calendar", agenda=sv.agenda(con, today(), 30),
+    agenda = sv.agenda(con, today(), 34)
+    monday = today() - timedelta(days=today().weekday())
+    return page(request, "calendar.html", con, nav="calendar", agenda=agenda, by_day=dict(agenda),
+                grid=[monday + timedelta(days=n) for n in range(35)],
                 plants=alive, seasons=seasons)
 
 

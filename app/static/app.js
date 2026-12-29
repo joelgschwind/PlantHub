@@ -1,16 +1,21 @@
 "use strict";
 const $ = (s, root = document) => root.querySelector(s);
 
+let toastTimer, tab = "", day = "0";
+
 function showToast() {
   const box = $("#toast");
-  if (box.firstElementChild) setTimeout(() => box.replaceChildren(), 5000);
+  clearTimeout(toastTimer);
+  // Messages with an undo button stay longer.
+  if (box.firstElementChild) toastTimer = setTimeout(() => box.replaceChildren(), $("button", box) ? 8000 : 5000);
 }
 
 function toast(text, bad) {
-  const p = document.createElement("p");
-  p.className = "toast" + (bad ? " bad" : "");
+  const box = document.createElement("div"), p = document.createElement("p");
+  box.className = "toast" + (bad ? " bad" : "");
   p.textContent = text;
-  $("#toast").replaceChildren(p);
+  box.append(p);
+  $("#toast").replaceChildren(box);
   showToast();
 }
 
@@ -29,10 +34,15 @@ document.addEventListener("submit", async (e) => {
     const answer = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
     if (!answer.ok) throw new Error(answer.status);
     const page = new DOMParser().parseFromString(await answer.text(), "text/html");
-    $("#main").replaceWith($("#main", page));
-    $("#toast").replaceWith($("#toast", page));
-    showToast();
-    setup();
+    const open = $("dialog[open]");
+    if (open) open.close();
+    const update = () => {
+      $("#main").replaceWith($("#main", page));
+      $("#toast").replaceWith($("#toast", page));
+      showToast();
+      setup();
+    };
+    if (document.startViewTransition) document.startViewTransition(update); else update();
   } catch {
     if (button) button.disabled = false;
     toast("Das hat nicht geklappt. Ist der Hub erreichbar?", true);
@@ -40,32 +50,106 @@ document.addEventListener("submit", async (e) => {
 });
 
 document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-open]");
+  if (opener) openSheet(opener.dataset.open);
+  // A click on the dark area around a sheet hits the dialog element itself.
+  if (e.target.closest("[data-close]") || e.target.matches("dialog")) e.target.closest("dialog").close();
+  const tabButton = e.target.closest("[data-tab]");
+  if (tabButton) { tab = tabButton.dataset.tab; showTab(); }
+  const dayButton = e.target.closest("[data-day]");
+  if (dayButton) { day = dayButton.dataset.day; showDay(); }
   const copy = e.target.closest("[data-copy]");
   if (copy) copyText($("#" + copy.dataset.copy), copy);
   if (e.target.closest("[data-print]")) window.print();
 });
 
 document.addEventListener("change", (e) => {
-  if ("autosubmit" in e.target.dataset && e.target.value) e.target.form.submit();
+  if ("autosubmit" in e.target.dataset && e.target.value) {
+    if (e.target.type === "file") toast("Foto wird gespeichert …");
+    e.target.form.submit();
+  }
 });
 
 // navigator.clipboard needs HTTPS, which a home network address does not have.
 function copyText(source, button) {
   const range = document.createRange(), selection = window.getSelection();
-  if (source.select) { source.focus(); source.setSelectionRange(0, source.value.length); }
+  if (source.setSelectionRange) { source.focus(); source.setSelectionRange(0, source.value.length); }
   else { range.selectNodeContents(source); selection.removeAllRanges(); selection.addRange(range); }
   toast(document.execCommand("copy") ? "Kopiert." : "Bitte den markierten Text von Hand kopieren.");
   button.focus({ preventScroll: true });
 }
 
+function openSheet(id) {
+  const sheet = document.getElementById(id), open = $("dialog[open]");
+  if (!sheet || sheet.tagName !== "DIALOG") return;
+  if (open) open.close();
+  sheet.showModal();
+}
+
+function select(name, value, panel) {
+  if (!$(`[data-${name}="${value}"]`)) return false;
+  document.querySelectorAll(`[data-${name}]`).forEach((b) => b.setAttribute("aria-selected", b.dataset[name] === value));
+  document.querySelectorAll(`[data-${panel}]`).forEach((p) => { p.hidden = p.dataset[panel] !== value; });
+  return true;
+}
+const showTab = () => tab && select("tab", tab, "tabpanel");
+const showDay = () => select("day", day, "panel");
+
+// Arrow keys move between tabs, as screen reader users expect.
+document.addEventListener("keydown", (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], button = e.target.closest("[role=tab]");
+  if (!step || !button) return;
+  const all = [...button.parentElement.children], next = all[(all.indexOf(button) + step + all.length) % all.length];
+  next.focus();
+  next.click();
+});
+
 function setupList() {
-  const q = $("#q"), room = $("#room");
+  const q = $("#q");
   if (!q) return;
-  const run = () => document.querySelectorAll(".tile").forEach((t) => {
-    t.hidden = !t.dataset.text.includes(q.value.trim().toLowerCase()) || (room.value && t.dataset.room !== room.value);
-  });
+  let room = "";
+  const run = () => {
+    let hits = 0;
+    document.querySelectorAll(".tile").forEach((t) => {
+      t.hidden = !t.dataset.text.includes(q.value.trim().toLowerCase()) || (room && t.dataset.room !== room);
+      hits += !t.hidden;
+    });
+    $("#nohits").hidden = hits > 0;
+  };
   q.addEventListener("input", run);
-  room.addEventListener("change", run);
+  document.querySelectorAll("#rooms button").forEach((b) => b.addEventListener("click", () => {
+    room = b.dataset.room;
+    document.querySelectorAll("#rooms button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    run();
+  }));
+}
+
+// Without JavaScript all steps show as one long form.
+function setupSteps(form) {
+  const steps = [...form.querySelectorAll("[data-step]")], marks = document.querySelectorAll(".progress li");
+  const prev = $("#prev"), next = $("#next"), save = $("#save");
+  let at = 0;
+  const show = (n) => {
+    at = n;
+    steps.forEach((s, i) => { s.hidden = i !== n; });
+    marks.forEach((m, i) => m.classList.toggle("on", i <= n));
+    prev.hidden = n === 0;
+    next.hidden = n === steps.length - 1;
+    save.hidden = !next.hidden;
+    window.scrollTo(0, 0);
+  };
+  const forward = () => {
+    const bad = [...steps[at].querySelectorAll("input,select")].find((x) => !x.checkValidity());
+    if (!bad) return show(at + 1);
+    if (bad.type === "radio") toast("Bitte eine Kategorie wählen. «Weiss nicht» geht auch.", true);
+    else bad.reportValidity();
+  };
+  next.addEventListener("click", forward);
+  prev.addEventListener("click", () => show(at - 1));
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.tagName === "INPUT" && at < steps.length - 1) { e.preventDefault(); forward(); }
+  });
+  show(0);
 }
 
 function setupPlace() {
@@ -79,6 +163,7 @@ function setupPlace() {
 function setupNew() {
   const form = $("#newplant");
   if (!form) return;
+  setupSteps(form);
   const list = JSON.parse($("#speciesdata").textContent);
   const pick = (key) => { const r = $(`[data-key="${key}"]`, form); if (r) r.checked = true; };
   $("#species").addEventListener("input", (e) => {
@@ -98,7 +183,7 @@ function setupNew() {
   });
   if (button) button.addEventListener("click", async () => {
     button.disabled = true;
-    button.textContent = "Wird erkannt …";
+    $("span", button).textContent = "Wird erkannt …";
     try {
       const data = new FormData();
       data.append("photo", photo.files[0]);
@@ -108,6 +193,7 @@ function setupNew() {
       hits.replaceChildren(...answer.hits.map((h) => {
         const b = document.createElement("button");
         b.type = "button";
+        b.className = "soft";
         b.textContent = `${h.name} (${h.botanical}), ${h.score} %`;
         b.addEventListener("click", () => {
           $("#species").value = h.name;
@@ -122,15 +208,23 @@ function setupNew() {
       toast(e.message || "Erkennen hat nicht geklappt.", true);
     }
     button.disabled = false;
-    button.textContent = "Pflanze erkennen";
+    $("span", button).textContent = "Pflanze erkennen";
   });
 }
 
 function setup() {
-  setupList(); setupPlace(); setupNew();
+  setupList(); setupPlace(); setupNew(); showTab(); showDay();
+}
+
+// Links such as /pflanzen/3#umtopfen or /einstellungen#backup open the right part.
+function openTarget() {
   const target = location.hash && document.getElementById(location.hash.slice(1));
-  if (target && target.tagName === "DETAILS") target.open = true;
+  if (!target) return;
+  if (target.tagName === "DETAILS") { target.open = true; target.scrollIntoView(); }
+  if (target.tagName === "DIALOG") { openSheet(target.id); history.replaceState(null, "", location.pathname); }
 }
 
 showToast();
 setup();
+openTarget();
+window.addEventListener("hashchange", openTarget);

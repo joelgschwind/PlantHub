@@ -3,6 +3,8 @@
 A private plant hub for your home. It runs on a Raspberry Pi, opens in the browser of any phone in
 your network, and tells you each day which plants to check. The app itself is in German.
 
+**New here? The [user guide](USER_GUIDE.md) shows every feature with screenshots.**
+
 ![Today, plant page, plant list and calendar on a phone](docs/screens.png)
 
 - **Check first, then water.** You answer "Gegossen", "Noch feucht" or "war zu trocken", and the

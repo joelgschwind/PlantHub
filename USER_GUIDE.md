@@ -1,0 +1,333 @@
+# PlantHub user guide
+
+PlantHub tells you each day which plants to check, how to test their soil, and what else they need. This guide shows what the app can do and how to use it.
+
+The app is in German, so the guide uses the German button names and explains them. To install PlantHub, see the [README](README.md).
+
+<p align="center">
+<img src="docs/guide/today.png" width="240" alt="Today screen with three plants to check">
+<img src="docs/guide/plant.png" width="240" alt="Page of a Monstera with the next check date">
+<img src="docs/guide/calendar.png" width="240" alt="Calendar with the coming weeks">
+</p>
+
+**Contents**
+
+1. [How it works](#1-how-it-works)
+2. [First steps](#2-first-steps)
+3. [The daily round](#3-the-daily-round)
+4. [Your plants](#4-your-plants)
+5. [Feeding, repotting and other tasks](#5-feeding-repotting-and-other-tasks)
+6. [Finding the right place](#6-finding-the-right-place)
+7. [When a plant has a problem](#7-when-a-plant-has-a-problem)
+8. [Calendar](#8-calendar)
+9. [Holidays](#9-holidays)
+10. [Reminders on your phone](#10-reminders-on-your-phone)
+11. [Plants outside](#11-plants-outside)
+12. [Settings and backup](#12-settings-and-backup)
+13. [Questions and answers](#13-questions-and-answers)
+14. [German button names](#14-german-button-names)
+
+## 1. How it works
+
+**PlantHub asks you to check the soil, not to water blindly.** Too much water is the most common way to lose a houseplant. On the day a plant is due, you test the soil and tap what you found.
+
+**It learns from your answers.** If the soil is often still moist, PlantHub waits a little longer next time. If it was far too dry, it asks sooner. Every plant learns its own interval, separately for summer and winter.
+
+**You find everything in the bar at the bottom:**
+
+| Button | What it opens |
+| --- | --- |
+| **Heute** | What needs doing today |
+| **Pflanzen** | All your plants |
+| **Neu** | Add a plant |
+| **Kalender** | The coming weeks and the care year |
+| **Mehr** | Places, holidays, categories, fertilisers, settings |
+
+## 2. First steps
+
+### Create your places
+
+A place is one exact spot, such as "Fensterbank, Wohnzimmer". Create two or three before your first plant, because the light there affects how often a plant needs water.
+
+1. Open **Mehr → Plätze → Neuer Platz**.
+2. Enter the room (**Raum**) and the spot (**Platz**).
+3. Choose inside (**Drinnen**) or outside (**Draussen**), and the direction the window faces.
+4. Enter the distance to the window, and tick the box if a radiator is nearby.
+5. Tap **Platz speichern**. PlantHub estimates the light by itself.
+
+<p align="center"><img src="docs/guide/place.png" width="240" alt="Form for a new place"></p>
+
+### Add a plant
+
+Tap **Neu** and go through three short steps:
+
+<table>
+<tr>
+<td align="center"><img src="docs/guide/new-1.png" width="230" alt="Step 1: photo, name and species"></td>
+<td align="center"><img src="docs/guide/new-2.png" width="230" alt="Step 2: choose a category"></td>
+<td align="center"><img src="docs/guide/new-3.png" width="230" alt="Step 3: place and last watering"></td>
+</tr>
+<tr>
+<td valign="top"><b>1. Plant.</b> Take a photo and enter a name. If you know the species, choose it from the list.</td>
+<td valign="top"><b>2. Category.</b> For known species it is already selected. Otherwise pick the picture that fits, or <b>Weiss nicht</b> ("don't know").</td>
+<td valign="top"><b>3. Place.</b> Choose the spot and when you last watered. Under <b>Topf und Herkunft</b> you can add pot size and material.</td>
+</tr>
+</table>
+
+The **category** fills in watering, light and feeding with suitable starting values. There are 14, from tropical plants to balcony flowers. A small pot, a clay pot or a dark spot adjusts the first interval automatically.
+
+## 3. The daily round
+
+Open **Heute**. Your plants are grouped by room, and the small pot shows how deep to test the soil.
+
+<table>
+<tr>
+<td align="center"><img src="docs/guide/today.png" width="230" alt="Plants to check today"></td>
+<td align="center"><img src="docs/guide/answers.png" width="230" alt="More answers for one plant"></td>
+<td align="center"><img src="docs/guide/undo.png" width="230" alt="Confirmation with undo button"></td>
+</tr>
+<tr>
+<td valign="top">Test the soil, then tap one of the two buttons.</td>
+<td valign="top">The three dots offer more answers.</td>
+<td valign="top">Wrong tap? <b>Rückgängig</b> takes it back.</td>
+</tr>
+</table>
+
+| What you find | Tap | What happens |
+| --- | --- | --- |
+| The soil was right and you watered | **Gegossen** | Next check after the normal interval |
+| The soil is still moist, so you didn't water | **Noch feucht** | It asks again in a few days, and the interval grows by 10% |
+| The soil was far too dry and you watered | **⋯ → Gegossen, war viel zu trocken** | The interval shrinks by 15% |
+| You have no time today | **⋯ → Morgen wieder erinnern** | It asks again tomorrow; nothing else changes |
+
+**Watering a whole room:** tap **Alle gegossen** next to the room name. Remove the tick from any plant you left out, then confirm.
+
+<p align="center"><img src="docs/guide/room.png" width="240" alt="Several plants of one room ticked at once"></p>
+
+**Looking ahead:** tap a day in the week strip at the top to see what is expected then.
+
+**Below the plants** you find other tasks due today (**Ausserdem**), a tip, and everything you entered today. You can undo entries there too.
+
+## 4. Your plants
+
+**Pflanzen** shows all plants with a photo. The blue bar shows roughly how much time is left until the next check. Search by name, or tap a room to filter.
+
+<table>
+<tr>
+<td align="center"><img src="docs/guide/plants.png" width="230" alt="All plants"></td>
+<td align="center"><img src="docs/guide/plant.png" width="230" alt="Page of one plant"></td>
+<td align="center"><img src="docs/guide/history.png" width="230" alt="History of one plant"></td>
+</tr>
+<tr>
+<td valign="top">All plants, with search and room filter</td>
+<td valign="top">One plant, with watering at the top</td>
+<td valign="top">Everything that happened, and who did it</td>
+</tr>
+</table>
+
+On a plant's page, five round buttons let you add something quickly:
+
+| Button | Use it for |
+| --- | --- |
+| **Foto** | A new photo. One a month shows how the plant changes. |
+| **Notiz** | Anything you noticed, such as a new leaf |
+| **Umtopfen** | A new pot |
+| **Problem** | Pests, yellow leaves and other trouble |
+| **Weitere** | Your own task, a measured value, or a question for an AI |
+
+The three tabs below hold the rest: **Pflege** (care plan and tips), **Verlauf** (photos and history) and **Steckbrief** (all details).
+
+**Forgot to enter a watering?** Tap **Anderes Datum oder zu trocken** and choose the day.
+
+**Change anything:** tap the pencil at the top right. You can set your own intervals there, move the plant to another place or change its category.
+
+**Gave a plant away, or it died?** Tap the pencil, then **Ins Archiv** at the bottom. It disappears from the daily list, but its photos and history stay.
+
+### Ask an AI
+
+**Weitere → KI fragen** prepares a question with all details of your plant. Copy it, paste it into any AI app and add what you want to know. PlantHub itself sends nothing.
+
+<p align="center"><img src="docs/guide/ai.png" width="240" alt="Prepared question for an AI app"></p>
+
+## 5. Feeding, repotting and other tasks
+
+Each plant gets its own care plan from its category. Tasks appear on **Heute** only in the months that suit the plant.
+
+<table>
+<tr>
+<td align="center"><img src="docs/guide/plan.png" width="230" alt="Care plan and tips of one plant"></td>
+<td align="center"><img src="docs/guide/repot.png" width="230" alt="Entering a repotting"></td>
+</tr>
+<tr>
+<td valign="top">Care plan with tips for this plant, place and season</td>
+<td valign="top">Repotting with the new pot, soil and state of the roots</td>
+</tr>
+</table>
+
+- **Feeding (Düngen)** is only suggested when the soil is moist. It pauses for 6 weeks after repotting, for 4 weeks after buying, and while a plant is sick.
+- **Repotting (Umtopfen)** also resets what PlantHub learned about watering, because a new pot dries differently.
+- **Pruning (Schneiden)** is a reminder to look. Only cut if it is needed.
+
+When a task is due, tap **Erledigt** if you did it. Tap the task itself to postpone it by 3 days or to say that it isn't needed this time.
+
+**Your own fertilisers:** enter them once under **Mehr → Dünger**, with the dose. Then choose one for a plant with the pencil, and the dose shows up in its feeding task.
+
+**Your own tasks:** use **Weitere → Eigene Aufgabe**, for example "moisten the moss pole every 7 days".
+
+**Rounds for all plants:** some jobs come once for the whole home instead of for each plant.
+
+| Round | How often |
+| --- | --- |
+| Check for pests | Every 14 days |
+| Take a photo of every plant | Every 30 days |
+| Dust the leaves | Every 45 days |
+| Flush the soil, if you feed a lot or have hard water | Every 120 days |
+
+Change them or switch them off under **Mehr → Runden für alle Pflanzen**.
+
+## 6. Finding the right place
+
+PlantHub compares what a plant needs with the light at its spot. If the two don't match, it tells you why and names a better place in your home, if you have one.
+
+<table>
+<tr>
+<td align="center"><img src="docs/guide/places.png" width="230" alt="All places with their plants"></td>
+<td align="center"><img src="docs/guide/spot.png" width="230" alt="Warning that a spot is too dark"></td>
+</tr>
+<tr>
+<td valign="top"><b>Mehr → Plätze</b> shows who stands where. Orange means the place doesn't quite fit.</td>
+<td valign="top">The plant's page explains the reason and suggests a better place.</td>
+</tr>
+</table>
+
+Moved a plant? Change its place with the pencil, and the watering interval adjusts to the new light.
+
+## 7. When a plant has a problem
+
+1. Open the plant and tap **Problem**.
+2. Describe what you see. The usual pests and symptoms are suggested as you type.
+3. Add the treatment and, if it needs repeating, every how many days.
+
+<p align="center"><img src="docs/guide/problem.png" width="240" alt="Reporting a problem"></p>
+
+The plant is now marked as sick and feeding pauses. PlantHub reminds you when to repeat the treatment. Tap **Gelöst** once it has recovered.
+
+## 8. Calendar
+
+<table>
+<tr>
+<td align="center"><img src="docs/guide/calendar.png" width="230" alt="Calendar grid with plants per day"></td>
+<td align="center"><img src="docs/guide/year.png" width="230" alt="Care year with feeding, repotting and pruning"></td>
+</tr>
+<tr>
+<td valign="top">Blue numbers are plants to check, orange dots are other tasks. Tap a day to jump to it.</td>
+<td valign="top">Further down, the care year (<b>Pflegejahr</b>) shows the months for feeding, repotting and pruning.</td>
+</tr>
+</table>
+
+The dates are a forecast. Your answers move them.
+
+## 9. Holidays
+
+1. Open **Mehr → Ferien** and enter your departure and return.
+2. PlantHub shows what to water before you leave, and a list for whoever looks after your plants.
+3. Tap **Drucken oder als PDF teilen** at the bottom.
+
+<p align="center"><img src="docs/guide/holiday.png" width="240" alt="Watering plan for the holidays"></p>
+
+The daily reminder pauses while you are away.
+
+## 10. Reminders on your phone
+
+PlantHub sends at most one summary a day, and only when something is due. Set it up once on each phone:
+
+1. Install the free app **ntfy** from the App Store or Play Store.
+2. In PlantHub, open **Mehr → Erinnerungen** and copy the topic (**Thema**).
+3. In ntfy, tap **+**, paste the topic and subscribe.
+4. Back in PlantHub, tap **Testnachricht senden**. The message should arrive on both phones.
+
+<p align="center"><img src="docs/guide/reminders.png" width="240" alt="Setting up reminders"></p>
+
+You can change the time on the same page. Keep the topic to yourself, because anyone who knows it can read your reminders.
+
+## 11. Plants outside
+
+Create the place as **Draussen**, and tick **Regengeschützt** if no rain gets there. Then enter your town under **Mehr → Wetter**.
+
+| Weather | What PlantHub does |
+| --- | --- |
+| 5 mm of rain or more | Moves the check to the next day, unless the place is sheltered |
+| 30 °C or more | Asks you to check the pots that day |
+| Frost all day | Doesn't ask you to water |
+| Too cold for a plant tonight | Sends a warning in the evening, from 18:00 |
+
+Balcony flowers take a break in winter (**Winterpause**).
+
+## 12. Settings and backup
+
+All settings are at the bottom of **Mehr**.
+
+- **Two people:** choose your name under **Mehr → Dieses Gerät gehört** on each phone. The history then shows who did what.
+- **Recognise plants from a photo:** create a free account at [my.plantnet.org](https://my.plantnet.org), copy the API key and paste it under **Pflanzen erkennen**. A new button then appears when you add a plant. Your photo is sent to Pl@ntNet only when you tap it.
+- **Backup:** runs every night, at first onto the Pi's own disk. The [README](README.md#backup-and-restore) shows how to use a USB stick instead. **Alles herunterladen** saves all plants and photos to your device.
+- **Categories:** under **Mehr → Kategorien** you can change the starting values or copy a category to make your own. Plants you already have stay as they are.
+- **Dark mode:** follows your phone's setting.
+
+<p align="center">
+<img src="docs/guide/categories.png" width="240" alt="Categories with their starting values">
+<img src="docs/guide/dark.png" width="240" alt="Dark mode">
+</p>
+
+On a computer or tablet, the menu moves to the side:
+
+<p align="center"><img src="docs/guide/desktop.png" width="700" alt="PlantHub on a wide screen"></p>
+
+## 13. Questions and answers
+
+**The dates seem wrong at first. Is that normal?**
+Yes. The app starts with general values. After a few honest answers per plant, the dates fit your home better.
+
+**I watered although the soil was still moist. What do I tap?**
+**Gegossen**. The next check then follows after the normal interval.
+
+**The feeding reminder doesn't appear. Why?**
+It is probably outside the feeding months, or the plant is new, sick or freshly repotted. The plant's **Pflege** tab shows the reason for a pause and the next date.
+
+**Does it work when I'm not at home?**
+Reminders do. The app itself opens only in your home network.
+
+**Does it work without internet?**
+Yes, except for reminders, weather and plant recognition.
+
+**Can I rely on the "Giftig" (toxic) label?**
+It is only a hint. If someone has eaten part of a plant, contact a poison centre right away. In Switzerland, call [Tox Info Suisse](https://www.toxinfo.ch/) on 145, day or night. If the person is unconscious or struggling to breathe, call 144.
+
+**The page doesn't open.**
+Check that your phone is on the home Wi-Fi. If `planthub.local` doesn't work, use the Pi's IP address instead (see the [README](README.md)).
+
+## 14. German button names
+
+| German | English |
+| --- | --- |
+| Heute | Today |
+| Pflanzen | Plants |
+| Neu | New |
+| Mehr | More |
+| Gegossen | Watered |
+| Noch feucht | Still moist |
+| Alle gegossen | All watered |
+| Rückgängig | Undo |
+| Erledigt | Done |
+| Düngen | Feed |
+| Umtopfen | Repot |
+| Schneiden, Rückschnitt | Prune |
+| Platz | Place |
+| Pflege | Care |
+| Verlauf | History |
+| Steckbrief | Profile |
+| Gelöst | Solved |
+| Ferien | Holidays |
+| Erinnerungen | Reminders |
+| Speichern | Save |
+
+The plants in the screenshots are examples.

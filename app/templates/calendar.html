@@ -2,14 +2,24 @@
 {% block title %}Kalender – PlantHub{% endblock %}
 {% block main %}
 {{ m.head('Kalender') }}
-<div class="cols even"><div>
-<div class="month" aria-label="Die nächsten Wochen">{% for d in DAYS %}<span class="dow">{{ d[:2] }}</span>{% endfor %}
-{% for d in grid %}{% set x = by_day.get(d) %}<{{ 'a href="#d%s"' % d if x else 'span' }} class="cell{{ ' past' if d < today() }}{{ ' now' if d == today() }}"{% if x %} aria-label="{{ d|day }}: {{ x.water|length }} Pflanzen, {{ x.tasks|length }} Aufgaben"{% endif %}><b>{{ d.day }}{% if d.day == 1 %}<small>{{ MONTHS[d.month - 1] }}</small>{% endif %}</b>{% if x %}<i>{% if x.water %}<u class="w">{{ x.water|length }}</u>{% endif %}{% if x.tasks %}<u class="t"></u>{% endif %}</i>{% endif %}</{{ 'a' if x else 'span' }}>{% endfor %}</div>
-<p class="legend"><span><u class="w"></u>Pflanzen prüfen</span><span><u class="t"></u>Aufgabe</span></p></div>
-<div>{% if not agenda %}<p class="empty">Noch nichts geplant.</p>{% endif %}
-<ol class="agenda">{% for d, x in agenda %}<li id="d{{ d }}"><h2>{{ 'Heute' if d == today() else d|weekday }}<small>{{ d|day }}</small></h2><div>
-{% if x.water %}<p class="faces">{% for p in x.water %}<a href="/pflanzen/{{ p.id }}">{{ m.thumb(p, 'tiny') }}{{ p.name }}</a>{% endfor %}</p>{% endif %}
-{% for t in x.tasks %}<p class="todo">{{ t.title.split(':')[0] }}{% if t.plant %}: <a href="/pflanzen/{{ t.plant.id }}">{{ t.plant.name }}</a>{% endif %}</p>{% endfor %}</div></li>{% endfor %}</ol></div></div>
+<div class="cols even" id="calendar"><div>
+<div class="monthnav">{% if prev %}<a class="round" href="/kalender?monat={{ prev.strftime('%Y-%m') }}" aria-label="{{ MONTH_NAMES[prev.month - 1] }} {{ prev.year }}">{{ m.icon('chevron-left') }}</a>{% else %}<span class="round off">{{ m.icon('chevron-left') }}</span>{% endif %}
+<h2>{{ MONTH_NAMES[month.month - 1] }} {{ month.year }}</h2>
+{% if next %}<a class="round" href="/kalender?monat={{ next.strftime('%Y-%m') }}" aria-label="{{ MONTH_NAMES[next.month - 1] }} {{ next.year }}">{{ m.icon('chevron-right') }}</a>{% else %}<span class="round off">{{ m.icon('chevron-right') }}</span>{% endif %}</div>
+<div class="month">{% for d in DAYS %}<span class="dow">{{ d[:2] }}</span>{% endfor %}
+{% for n in range(month.weekday()) %}<span></span>{% endfor %}
+{% for x in days %}{% set d = x.day %}{% set water = x.plan.water|length if x.plan else 0 %}{% set tasks = x.plan.tasks|length if x.plan else 0 %}{% set done = x.done.watered|length if x.done else 0 %}
+<button type="button" class="cell{{ ' past' if d < today() }}{{ ' now' if d == today() }}{{ ' has' if x.plan or x.done }}" data-date="{{ d }}" aria-pressed="false" aria-label="{{ d|day }}{{ ', %s zu prüfen' % water if water }}{{ ', %s gegossen' % done if done }}{{ ', Aufgaben' if tasks }}"><b>{{ d.day }}</b><i>{% if water %}<u class="w">{{ water }}</u>{% endif %}{% if done and not water %}<u class="g">{{ done }}</u>{% endif %}{% if tasks or (x.done and x.done.other) %}<u class="t"></u>{% endif %}</i></button>{% endfor %}</div>
+<p class="legend">{% if days[-1].day >= today() %}<span><u class="w"></u>Zu prüfen</span>{% endif %}{% if days[0].day <= today() %}<span><u class="g"></u>Gegossen</span>{% endif %}<span><u class="t"></u>Aufgabe oder Eintrag</span></p>
+{% if month != this_month %}<a class="button soft wide" href="/kalender">Zurück zum heutigen Monat</a>{% endif %}</div>
+<div><button type="button" class="soft wide" id="allDays" hidden>Ganzen Monat zeigen</button>
+<ol class="agenda">{% for x in days %}{% set d = x.day %}{% set show = (x.plan or x.done) and (d >= today() or month != this_month) %}<li id="d{{ d }}"{% if show %} data-default{% else %} hidden{% endif %}><h2>{{ 'Heute' if d == today() else d|weekday }}<small>{{ d|day }}</small></h2>
+{% if x.plan and x.plan.water %}<p class="faces">{% for p in x.plan.water %}<a href="/pflanzen/{{ p.id }}">{{ m.thumb(p, 'tiny') }}{{ p.name }}</a>{% endfor %}</p>{% endif %}
+{% if x.plan %}{% for t in x.plan.tasks %}<p class="todo">{{ t.title.split(':')[0] }}{% if t.plant %}: <a href="/pflanzen/{{ t.plant.id }}">{{ t.plant.name }}</a>{% endif %}</p>{% endfor %}{% endif %}
+{% if x.done and x.done.watered %}<p class="todo">Gegossen</p><p class="faces">{% for p in x.done.watered %}<a href="/pflanzen/{{ p.id }}">{{ m.thumb(p, 'tiny') }}{{ p.name }}{{ m.icon('check') }}</a>{% endfor %}</p>{% endif %}
+{% if x.done %}{% for e in x.done.other %}<p class="todo">{% if e.name %}<a href="/pflanzen/{{ e.id }}">{{ e.name }}</a>: {% endif %}{{ e.title if e.name else e.title.split(':')[0] }}</p>{% endfor %}{% endif %}
+{% if not x.plan and not x.done %}<p class="empty">{{ 'An diesem Tag wurde nichts eingetragen.' if d < today() else 'An diesem Tag steht nichts an.' }}</p>{% endif %}</li>{% endfor %}</ol>
+{% if not days|selectattr('plan')|list and not days|selectattr('done')|list %}<p class="empty">In diesem Monat gibt es keine Einträge.</p>{% elif days[-1].day >= today() %}<p class="note" id="forecast">Künftige Tage sind eine Vorschau. Deine Antworten verschieben den Plan.</p>{% endif %}</div></div>
 {% if plants %}<section><h2>Pflegejahr</h2><p class="legend"><span><u class="f"></u>Düngen</span><span><u class="r"></u>Umtopfen</span><span><u class="c"></u>Schneiden</span></p>
 <div class="scroll" tabindex="0"><table class="year"><thead><tr><th>Pflanze</th>{% for x in MONTHS %}<th class="{{ 'now' if loop.index == today().month }}">{{ x }}</th>{% endfor %}</tr></thead><tbody>
 {% for p in plants %}{% set s = seasons[p.id] %}<tr><th><a href="/pflanzen/{{ p.id }}">{{ p.name }}</a></th>{% for n in range(1,13) %}<td class="{{ 'now' if n == today().month }}">{% for k, c, l in [('duengen','f','Düngen'),('umtopfen','r','Umtopfen'),('schneiden','c','Schneiden')] %}{% if s.get(k) %}<u class="{{ c if n in s[k] else 'none' }}">{% if n in s[k] %}<span class="sr">{{ l }}</span>{% endif %}</u>{% endif %}{% endfor %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>{% endif %}

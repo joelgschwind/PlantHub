@@ -220,12 +220,15 @@ The plant is now marked as sick and feeding pauses. PlantHub reminds you when to
 <td align="center"><img src="docs/guide/year.png" width="230" alt="Care year with feeding, repotting and pruning"></td>
 </tr>
 <tr>
-<td valign="top">Blue numbers are plants to check, orange dots are other tasks. Tap a day to jump to it.</td>
+<td valign="top">Blue numbers are plants to check, green numbers are plants you watered. Orange dots are other tasks or entries.</td>
 <td valign="top">Further down, the care year (<b>Pflegejahr</b>) shows the months for feeding, repotting and pruning.</td>
 </tr>
 </table>
 
-The dates are a forecast. Your answers move them.
+- **See one day:** tap it. Tap it again, or tap **Ganzen Monat zeigen**, to see the whole month.
+- **Change the month:** use the arrows. You can look 12 months ahead, and back to your first entry.
+
+Future dates are a forecast. Your answers move them.
 
 ## 9. Holidays
 

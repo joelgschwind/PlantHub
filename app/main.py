@@ -22,6 +22,8 @@ from .clock import now, parse, today
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # its log lines would contain API keys
 HERE = Path(__file__).parent
+MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+               "November", "Dezember"]
 MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MATERIALS = {"kunststoff": "Kunststoff", "keramik": "Glasierte Keramik", "ton": "Unglasierter Ton", "sonstiges": "Sonstiges"}
@@ -99,7 +101,7 @@ def f_months(text):
 templates.env.filters.update(day=f_day, rel=f_rel, num=f_num, months=f_months,
                              upfirst=lambda t: t[:1].upper() + t[1:],
                              weekday=lambda d: DAYS[as_date(d).weekday()])
-templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS,
+templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS, MONTH_NAMES=MONTH_NAMES,
                              READINGS=READINGS, today=today, interval_now=sv.interval_now,
                              soil_test=soil_test, level=level, DAYS=DAYS,
                              version=int((HERE / "static/style.css").stat().st_mtime))
@@ -199,6 +201,13 @@ async def guard(request: Request, call_next):
 @app.exception_handler(photos.BadPhoto)
 async def user_error(request, exc):
     return back(request, str(exc), error=True)
+
+
+@app.exception_handler(404)
+async def not_found(request, exc):
+    if "text/html" in request.headers.get("accept", "") and request.method == "GET":
+        return back(request, "Diese Seite gibt es nicht.", "/", error=True)
+    return HTMLResponse("Nicht gefunden", 404)
 
 
 def back(request, message="", to=None, error=False, undo=None):
@@ -644,17 +653,32 @@ def delete_plant(request: Request, pid: int, con=CON):
 
 # ---------- calendar and trips ----------
 
+def add_months(first: date, n: int) -> date:
+    y, m = divmod(first.year * 12 + first.month - 1 + n, 12)
+    return date(y, m + 1, 1)
+
+
 @app.get("/kalender")
-def calendar_page(request: Request, con=CON):
+def calendar_page(request: Request, monat: str = "", con=CON):
     alive = sv.plants(con)
     seasons = {p["id"]: {} for p in alive}
     for t in db.rows(con, "SELECT * FROM tasks WHERE active=1 AND kind IN ('duengen','umtopfen','schneiden')"):
         if t["plant_id"] in seasons:
             seasons[t["plant_id"]][t["kind"]] = care.month_list(t["months"]) or list(range(1, 13))
-    agenda = sv.agenda(con, today(), 34)
-    monday = today() - timedelta(days=today().weekday())
-    return page(request, "calendar.html", con, nav="calendar", agenda=agenda, by_day=dict(agenda),
-                grid=[monday + timedelta(days=n) for n in range(35)],
+    this_month = today().replace(day=1)
+    oldest = db.one(con, "SELECT min(day) FROM events")[0]
+    first = min(as_date(oldest).replace(day=1), this_month) if oldest else this_month
+    last = add_months(this_month, 12)
+    month = min(max(parse(f"{monat}-01") or this_month, first), last)
+    end = add_months(month, 1) - timedelta(days=1)
+    # The forecast always starts today, so that later months continue the same rhythm.
+    plan = dict(sv.agenda(con, today(), (end - today()).days)) if end >= today() else {}
+    done = sv.history(con, month, min(end, today()))
+    days = [{"day": d, "plan": plan.get(d), "done": done.get(d)}
+            for d in (month + timedelta(days=n) for n in range(end.day))]
+    return page(request, "calendar.html", con, nav="calendar", month=month, days=days, this_month=this_month,
+                prev=add_months(month, -1) if month > first else None,
+                next=add_months(month, 1) if month < last else None,
                 plants=alive, seasons=seasons)
 
 

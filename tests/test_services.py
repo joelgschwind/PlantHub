@@ -179,3 +179,13 @@ def test_change_category(con, summer):
     sv.change_category(con, pid, cat(con, "fleisch"))
     p = sv.plant(con, pid)
     assert p["water_summer"] == 2 and p["next_check"] == "2026-06-12"
+
+
+def test_forecast_wakes_balcony_flowers_and_repeats_tasks(con, summer):
+    pid = add(con, "balkon")
+    summer["day"] = date(2026, 12, 20)
+    plan = dict(sv.agenda(con, summer["day"], 200))
+    water = [d for d, x in plan.items() if x["water"]]
+    assert min(water) >= date(2027, 3, 10) and len(water) > 90
+    feeding = [d for d, x in plan.items() if any(t["kind"] == "duengen" for t in x["tasks"])]
+    assert min(feeding) >= date(2027, 5, 1) and len(feeding) > 5

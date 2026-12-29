@@ -429,29 +429,51 @@ def planned_checks(p, start: date, end: date):
     """Expected check days in a period, assuming the plant is watered each time."""
     d = max(parse(p["next_check"]), start)
     out = []
-    while d <= end and len(out) < 120:
+    while d <= end:
         if care.is_dormant(p["water_winter"], d):
-            break
+            d += timedelta(days=1)
+            continue
         out.append(d)
         d += timedelta(days=interval_now(p, d))
     return out
 
 
 def agenda(con, start: date, days=30):
+    """Forecast per day: plants to check and tasks, repeated until the end of the period."""
     end = start + timedelta(days=days)
     out = {}
-    all_plants = plants(con)
-    ids = {p["id"]: p for p in all_plants}
-    for p in all_plants:
+    slot = lambda d: out.setdefault(d, {"water": [], "tasks": []})
+    ids = {p["id"]: p for p in plants(con)}
+    for p in ids.values():
         for d in planned_checks(p, start, end):
-            out.setdefault(d, {"water": [], "tasks": []})["water"].append(p)
+            slot(d)["water"].append(p)
     for t in db.rows(con, "SELECT * FROM tasks WHERE active=1 AND next_due<=? ORDER BY next_due", end.isoformat()):
         p = ids.get(t["plant_id"])
-        if t["plant_id"] and (not p or care.is_dormant(p["water_winter"], start)):
-            continue
+        if t["plant_id"] and not p:
+            continue  # archived
         d = max(parse(t["next_due"]), start)
-        out.setdefault(d, {"water": [], "tasks": []})["tasks"].append({**dict(t), "plant": p})
+        while d <= end:
+            if not p or not care.is_dormant(p["water_winter"], d):
+                slot(d)["tasks"].append({**dict(t), "plant": p})
+            d = care.next_task_due(d, t["interval_days"], care.month_list(t["months"]))
     return sorted(out.items())
+
+
+def history(con, start: date, end: date):
+    """What was entered per day: watered plants, and everything else as short lines."""
+    out = {}
+    for e in db.rows(con, "SELECT e.day, e.kind, e.title, e.person, p.id, p.name, p.photo, c.icon, c.key AS cat_key "
+                          "FROM events e LEFT JOIN plants p ON p.id=e.plant_id "
+                          "LEFT JOIN categories c ON c.id=p.category_id WHERE e.day BETWEEN ? AND ? "
+                          "AND e.kind NOT IN ('wetter','verschoben') ORDER BY e.id", start.isoformat(), end.isoformat()):
+        if e["title"] == ANSWERS["later"]:
+            continue
+        day = out.setdefault(parse(e["day"]), {"watered": [], "other": []})
+        watered = e["kind"] == "giessen" and e["title"] != ANSWERS["moist"]
+        if watered and any(w["id"] == e["id"] for w in day["watered"]):
+            continue
+        day["watered" if watered else "other"].append(dict(e))
+    return out
 
 
 def active_trip(con, day=None):

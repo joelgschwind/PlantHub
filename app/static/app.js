@@ -97,6 +97,23 @@ function select(name, value, panel) {
 const showTab = () => tab && select("tab", tab, "tabpanel");
 const showDay = () => select("day", day, "panel");
 
+// Tapping a day shows only that day, tapping it again shows the whole month.
+function setupCalendar() {
+  const box = $("#calendar");
+  if (!box) return;
+  const show = (date) => {
+    box.querySelectorAll("[data-date]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.date === date));
+    box.querySelectorAll(".agenda li").forEach((li) => { li.hidden = date ? li.id !== "d" + date : !("default" in li.dataset); });
+    $("#allDays").hidden = !date;
+    if (date) document.getElementById("d" + date).scrollIntoView({ block: "nearest" });
+  };
+  box.addEventListener("click", (e) => {
+    const cell = e.target.closest("[data-date]");
+    if (cell) show(cell.getAttribute("aria-pressed") === "true" ? "" : cell.dataset.date);
+    if (e.target.closest("#allDays")) show("");
+  });
+}
+
 // Arrow keys move between tabs, as screen reader users expect.
 document.addEventListener("keydown", (e) => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], button = e.target.closest("[role=tab]");
@@ -229,7 +246,7 @@ function setupNames() {
 }
 
 function setup() {
-  setupList(); setupPlace(); setupNew(); setupNames(); showTab(); showDay();
+  setupList(); setupPlace(); setupNew(); setupNames(); setupCalendar(); showTab(); showDay();
 }
 
 // Links such as /pflanzen/3#umtopfen or /einstellungen#backup open the right part.

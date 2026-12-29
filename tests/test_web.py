@@ -251,3 +251,64 @@ def test_upgrade_from_the_first_version(web):
         con.execute("DELETE FROM people")
     assert web.get("/").url.path == "/personen"
     assert web.post("/personen", data={"name": "Kim"}).url.path == "/"
+
+
+def test_every_link_leads_somewhere(web):
+    """Follows all links in the app, so that a broken one cannot go unnoticed."""
+    from html.parser import HTMLParser
+    web.post("/plaetze", data={"name": "Balkon", "outdoor": "1", "window": "S"})
+    new_plant(web, place_id="1")
+    web.post("/pflanzen/1/giessen", data={"answer": "ok"})
+    web.post("/ferien", data={"start": "2099-01-01", "end": "2099-01-09"})
+
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.links, self.ids = set(), set()
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            self.ids.add(a.get("id"))
+            if tag == "a":
+                self.links.add(a["href"])
+
+    pages, todo, anchors = {}, ["/"], []
+    while todo:
+        url = todo.pop()
+        if url in pages or url.startswith("http") or url == "/export":
+            continue
+        r = web.get(url)
+        assert r.status_code == 200 and "gibt es nicht" not in r.text, url
+        found = Links()
+        if "html" in r.headers["content-type"]:
+            found.feed(r.text)
+        pages[url] = found.ids
+        for link in found.links:
+            path, _, anchor = link.partition("#")
+            assert path.startswith(("/", "http")) or (not path and anchor), (url, link)
+            todo.append(path or url)
+            if anchor:
+                anchors.append((path or url, anchor))
+    assert len(pages) > 40
+    for path, anchor in anchors:
+        assert anchor in pages[path], (path, anchor)
+
+
+def test_calendar_months(web):
+    new_plant(web)
+    from app.clock import today
+    from app.main import add_months
+    first = today().replace(day=1)
+    later = add_months(first, 5)
+    page = web.get(f"/kalender?monat={later:%Y-%m}").text
+    assert f"d{later}" in page and "Monstera" in page
+    assert f"monat={add_months(later, 1):%Y-%m}" in page and f"monat={add_months(later, -1):%Y-%m}" in page
+    for odd in ("2020-01", "2999-01", "quatsch", "2026-13"):
+        assert web.get(f"/kalender?monat={odd}").status_code == 200
+    web.post("/pflanzen/1/giessen", data={"answer": "ok", "day": (first.replace(day=1)).isoformat()})
+    assert "gegossen" in web.get("/kalender").text
+
+
+def test_unknown_page_goes_home_with_a_message(web):
+    r = web.get("/gibtsnicht", headers={"accept": "text/html"})
+    assert r.url.path == "/" and "Diese Seite gibt es nicht" in r.text

@@ -29,9 +29,11 @@ document.addEventListener("submit", async (e) => {
     return;
   }
   e.preventDefault();
+  // Read the form first: a disabled button would not send its own value.
+  const body = new URLSearchParams(new FormData(form, e.submitter));
   if (button) button.disabled = true;
   try {
-    const answer = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form, e.submitter)) });
+    const answer = await fetch(form.action, { method: "POST", body });
     if (!answer.ok) throw new Error(answer.status);
     const page = new DOMParser().parseFromString(await answer.text(), "text/html");
     const open = $("dialog[open]");

@@ -33,6 +33,8 @@ The app is in German, so the guide uses the German button names and explains the
 
 **It learns from your answers.** If the soil is often still moist, PlantHub waits a little longer next time. If it was far too dry, it asks sooner. Every plant learns its own interval, separately for summer and winter.
 
+**It knows your seasons.** PlantHub calculates the length of the day where you live and moves smoothly between the summer and winter interval. This works anywhere: the seasons turn around south of the equator, and near the equator it is always growing time.
+
 **You find everything in the bar at the bottom:**
 
 | Button | What it opens |
@@ -45,15 +47,25 @@ The app is in German, so the guide uses the German button names and explains the
 
 ## 2. First steps
 
+### Choose your town
+
+After you set the password, PlantHub asks where you live. Type your town, tap **Suchen** and pick the right one. PlantHub needs it for the seasons, the light at your windows, the time and the weather. Without internet, you can enter coordinates instead.
+
+Moved? Change it under **Mehr → Ort und Wetter**. Your plants keep what they have learned.
+
+<p align="center"><img src="docs/guide/town.png" width="240" alt="Choosing the town"></p>
+
 ### Create your places
 
 A place is one exact spot, such as "Fensterbank, Wohnzimmer". Create two or three before your first plant, because the light there affects how often a plant needs water.
 
 1. Open **Mehr → Plätze → Neuer Platz**.
 2. Enter the room (**Raum**) and the spot (**Platz**).
-3. Choose inside (**Drinnen**) or outside (**Draussen**), and the direction the window faces.
-4. Enter the distance to the window, and tick the box if a radiator is nearby.
-5. Tap **Platz speichern**. PlantHub estimates the light by itself.
+3. Choose inside (**Drinnen**) or outside (**Draussen**), and tap the direction the window faces. The compass on your phone shows it.
+4. Enter the distance to the window, and tick what applies: a curtain, a radiator nearby, or a balcony above the window.
+5. Tap **Platz speichern**. PlantHub calculates the light by itself.
+
+Under **Genauer, falls nötig** you can add more if you want: trees or houses that block the view, a plant lamp, how many pots fit, or your own light level.
 
 <p align="center"><img src="docs/guide/place.png" width="240" alt="Form for a new place"></p>
 
@@ -68,13 +80,13 @@ Tap **Neu** and go through three short steps:
 <td align="center"><img src="docs/guide/new-3.png" width="230" alt="Step 3: place and last watering"></td>
 </tr>
 <tr>
-<td valign="top"><b>1. Plant.</b> Take a photo and enter a name. If you know the species, choose it from the list.</td>
+<td valign="top"><b>1. Plant.</b> Take a photo and enter a name. If you know the species, choose it from the list of about 350. Other common names work too.</td>
 <td valign="top"><b>2. Category.</b> For known species it is already selected. Otherwise pick the picture that fits, or <b>Weiss nicht</b> ("don't know").</td>
-<td valign="top"><b>3. Place.</b> Choose the spot and when you last watered. Under <b>Topf und Herkunft</b> you can add pot size and material.</td>
+<td valign="top"><b>3. Place.</b> PlantHub suggests the best spots for this plant. Choose one, and enter when you last watered. Under <b>Topf und Herkunft</b> you can add pot size and material.</td>
 </tr>
 </table>
 
-The **category** fills in watering, light and feeding with suitable starting values. There are 14, from tropical plants to balcony flowers. A small pot, a clay pot or a dark spot adjusts the first interval automatically.
+The **category** fills in watering, light and feeding with suitable starting values. There are 14, from tropical plants to balcony flowers. A small pot, a clay pot or a dark spot adjusts the first interval automatically. Known species also bring their own values, for example a higher minimum temperature.
 
 ## 3. The daily round
 
@@ -139,7 +151,7 @@ The three tabs below hold the rest: **Pflege** (care plan and tips), **Verlauf**
 
 **Forgot to enter a watering?** Tap **Anderes Datum oder zu trocken** and choose the day.
 
-**Change anything:** tap the pencil at the top right. You can set your own intervals there, move the plant to another place or change its category.
+**Change anything:** tap the pencil at the top right. You can set your own intervals there, move the plant to another place or change its category. **Startwerte neu laden** sets everything back to the values for its species.
 
 **Gave a plant away, or it died?** Tap the pencil, then **Ins Archiv** at the bottom. It disappears from the daily list, but its photos and history stay.
 
@@ -187,20 +199,31 @@ Change them or switch them off under **Mehr → Runden für alle Pflanzen**.
 
 ## 6. Finding the right place
 
-PlantHub compares what a plant needs with the light at its spot. If the two don't match, it tells you why and names a better place in your home, if you have one.
+PlantHub compares what a plant needs with the light at its spot, for every month. If the two don't match, it tells you why and names a better place in your home, if you have one.
 
 <table>
 <tr>
-<td align="center"><img src="docs/guide/places.png" width="230" alt="All places with their plants"></td>
-<td align="center"><img src="docs/guide/spot.png" width="230" alt="Warning that a spot is too dark"></td>
+<td align="center"><img src="docs/guide/places.png" width="230" alt="All places with a suggestion at the top"></td>
+<td align="center"><img src="docs/guide/place-page.png" width="230" alt="One place with its light over the year"></td>
+<td align="center"><img src="docs/guide/spot.png" width="230" alt="Warning that a spot is too sunny"></td>
 </tr>
 <tr>
 <td valign="top"><b>Mehr → Plätze</b> shows who stands where. Orange means the place doesn't quite fit.</td>
+<td valign="top">Tap a place to see its light over the year and what would grow well there.</td>
 <td valign="top">The plant's page explains the reason and suggests a better place.</td>
 </tr>
 </table>
 
-Moved a plant? Change its place with the pencil, and the watering interval adjusts to the new light.
+**Better places (Besser verteilen):** at the top of the list, PlantHub suggests up to three moves or swaps. It only does so when one plant clearly gains and no other plant loses. Sick plants, and plants you moved or bought in the last 60 days, are left in peace.
+
+- Tap **Umgestellt** or **Getauscht** after you have moved the pots. The watering intervals adjust to the new light.
+- Tap **Nicht vorschlagen** if you don't want it. That suggestion never comes back.
+
+**What fits here (Passt hierhin):** each place lists your own plants that would do better there, and separately a few ideas to buy.
+
+The light is an estimate from the direction, the distance and the path of the sun. Trees and buildings count only if you enter them. If you know better, set the light yourself in the form.
+
+Moved a plant without a suggestion? Change its place with the pencil.
 
 ## 7. When a plant has a problem
 
@@ -255,7 +278,7 @@ You can change the time on the same page. Keep the topic to yourself, because an
 
 ## 11. Plants outside
 
-Create the place as **Draussen**, and tick **Regengeschützt** if no rain gets there. Then enter your town under **Mehr → Wetter**.
+Create the place as **Draussen**, and tick **Regengeschützt** if no rain gets there. PlantHub uses the weather of your town.
 
 | Weather | What PlantHub does |
 | --- | --- |
@@ -264,7 +287,7 @@ Create the place as **Draussen**, and tick **Regengeschützt** if no rain gets t
 | Frost all day | Doesn't ask you to water |
 | Too cold for a plant tonight | Sends a warning in the evening, from 18:00 |
 
-Balcony flowers take a break in winter (**Winterpause**).
+Balcony flowers take a break in winter (**Winterpause**). The plant's page shows when it ends.
 
 ## 12. People, settings and backup
 
@@ -307,6 +330,12 @@ Yes. The app starts with general values. After a few honest answers per plant, t
 **The feeding reminder doesn't appear. Why?**
 It is probably outside the feeding months, or the plant is new, sick or freshly repotted. The plant's **Pflege** tab shows the reason for a pause and the next date.
 
+**Can I set different intervals for each month?**
+No, and you don't need to. The summer and winter values blend with the length of the day, and your answers correct the rest.
+
+**I had plants before version 2. Do they get the new species values?**
+Not by themselves, because their intervals are already learned. If you want them, tap the pencil and use **Startwerte neu laden**.
+
 **Does it work when I'm not at home?**
 Reminders do. The app itself opens only in your home network.
 
@@ -339,6 +368,9 @@ Check that your phone is on the home Wi-Fi. If `planthub.local` doesn't work, us
 | Umtopfen | Repot |
 | Schneiden, Rückschnitt | Prune |
 | Platz | Place |
+| Ort | Town |
+| Umgestellt | Moved |
+| Getauscht | Swapped |
 | Pflege | Care |
 | Verlauf | History |
 | Steckbrief | Profile |

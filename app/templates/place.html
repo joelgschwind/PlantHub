@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}{{ pl.name }} – PlantHub{% endblock %}
+{% macro hours(n) %}{{ 'keine direkte Sonne' if n < 0.5 else 'bis ' ~ n|num ~ ' Stunden Sonne' }}{% endmacro %}
+{% block main %}
+<header class="head"><a class="round" href="/plaetze" aria-label="Zurück">{{ m.icon('chevron-left') }}</a><div><h1>{{ pl.name }}</h1><p>{{ pl.room or 'Ohne Raum' }}{{ ', draussen' if pl.outdoor }}{% if pl.window != '-' %}, {{ WINDOWS[pl.window] }}{% endif %}</p></div><a class="round end" href="/plaetze/{{ pl.id }}/bearbeiten" aria-label="{{ pl.name }} bearbeiten">{{ m.icon('pencil-line') }}</a></header>
+<div class="cols even"><div>
+<section class="lightcard"><h2>Meist {{ LIGHT[pl.light] }}</h2>
+<p>{% if not pl.outdoor and pl.window == '-' %}{{ 'Licht nur von der Lampe' if pl.lamp_hours else 'Kein Tageslicht' }}.{% elif winter is none %}{{ hours(summer)|upfirst }} am Tag.{% elif summer < 0.5 and winter < 0.5 %}Das ganze Jahr keine direkte Sonne.{% else %}Im Sommer {{ hours(summer) }}, im Winter {{ hours(winter) }}.{% endif %}</p>
+<ol class="curve">{% for x in months %}<li{% if x.month == today().month %} class="now"{% endif %}><i class="l{{ x.level }}" style="--h:{{ x.level * 24 }}px"></i><span aria-hidden="true">{{ MONTH_NAMES[loop.index0][0] }}</span><span class="sr">{{ MONTH_NAMES[loop.index0] }}: {{ LIGHT[x.level] }}</span></li>{% endfor %}</ol>
+<p class="note">{% if pl.light_auto %}Geschätzt aus Himmelsrichtung, Abstand und Sonnenstand{{ ' in ' ~ town.split(',')[0] if town }}, bei klarem Himmel.{% else %}Lichtstufe von Hand gesetzt, Verlauf geschätzt.{% endif %}</p></section>
+<section><h2>Steht hier</h2>{% if here %}<div class="rows">{% for p, issue in here %}{{ m.plantrow(p, 'Der Platz passt nicht ganz' if issue else 'Passt gut hierhin') }}{% endfor %}</div>{% else %}<p class="empty">Noch keine Pflanze.</p>{% endif %}</section>
+</div><div>
+<section><h2>Passt hierhin</h2>
+{% if full %}<p class="note">Der Platz ist voll. Das würde passen, wenn etwas frei wird.</p>{% endif %}
+{% if own %}<h3>Von euren Pflanzen</h3><div class="rows">{% for p in own %}<div class="row">{{ m.thumb(p) }}<a class="rt" href="/pflanzen/{{ p.id }}"><b>{{ p.name }}</b><small>{{ 'Jetzt: ' ~ m.place_of(p) if p.place else 'Noch ohne Platz' }}</small></a>{% if not full %}{{ m.post('/umstellen', 'Umgestellt', 'soft small', {'plant': p.id, 'place': pl.id}) }}{% endif %}</div>{% endfor %}</div>{% endif %}
+{% if ideas %}<h3>Ideen zum Kaufen</h3><div class="rows">{% for s in ideas %}<div class="row"><span class="thumb">{{ m.art(s.category) }}</span><span class="rt"><b>{{ s.name }}</b><small>{{ s.botanical }}, {{ cats[s.category].name }}</small></span></div>{% endfor %}</div>{% elif not own %}<p class="empty">{% if pl.light == 1 %}Für diesen Platz ist es zu dunkel. Mit einer Pflanzenlampe wird er brauchbar.{% else %}Aus der Liste passt hier nichts richtig gut.{% endif %}</p>{% endif %}
+</section></div></div>
+{% endblock %}

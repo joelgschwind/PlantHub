@@ -1,12 +1,10 @@
-import os
 from datetime import date, datetime
-from zoneinfo import ZoneInfo
 
-ZONE = ZoneInfo(os.environ.get("TZ") or "Europe/Zurich")
+from . import where
 
 
 def now() -> datetime:
-    return datetime.now(ZONE)
+    return datetime.now(where.current.zone)
 
 
 def today() -> date:

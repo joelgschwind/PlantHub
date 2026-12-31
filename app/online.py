@@ -4,7 +4,7 @@ import logging
 
 import httpx
 
-from . import db
+from . import db, where
 from .clock import now
 
 log = logging.getLogger("planthub")
@@ -30,19 +30,18 @@ def notify(con, title, message, urgent=False):
         raise OnlineError(f"Nachricht konnte nicht gesendet werden ({type(e).__name__}).") from e
 
 
-def find_town(name):
+def find_towns(name) -> list[dict]:
+    """Up to six places with this name, anywhere in the world."""
     try:
         r = httpx.get("https://geocoding-api.open-meteo.com/v1/search", timeout=TIMEOUT,
-                      params={"name": name, "count": 1, "language": "de"})
+                      params={"name": name, "count": 6, "language": "de"})
         r.raise_for_status()
         hits = r.json().get("results") or []
     except (httpx.HTTPError, ValueError) as e:
-        raise OnlineError("Der Wetterdienst ist nicht erreichbar.") from e
-    if not hits:
-        raise OnlineError(f"Ort «{name}» wurde nicht gefunden.")
-    h = hits[0]
-    label = ", ".join(x for x in (h["name"], h.get("admin1"), h.get("country_code")) if x)
-    return {"name": label, "lat": round(h["latitude"], 2), "lon": round(h["longitude"], 2)}
+        raise OnlineError("Die Ortssuche ist nicht erreichbar. Du kannst die Koordinaten von Hand eintragen.") from e
+    return [{"name": h["name"], "region": ", ".join(x for x in (h.get("admin1"), h.get("country")) if x),
+             "lat": round(h["latitude"], 2), "lon": round(h["longitude"], 2), "tz": h.get("timezone", ""),
+             "country": h.get("country_code", "")} for h in hits]
 
 
 def fetch_weather(con):
@@ -51,15 +50,20 @@ def fetch_weather(con):
         return None
     try:
         r = httpx.get("https://api.open-meteo.com/v1/forecast", timeout=TIMEOUT, params={
-            "latitude": town["lat"], "longitude": town["lon"], "timezone": "Europe/Zurich",
+            "latitude": town["lat"], "longitude": town["lon"], "timezone": town.get("tz") or "auto",
             "past_days": 1, "forecast_days": 3,
             "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum"})
         r.raise_for_status()
-        d = r.json()["daily"]
+        answer = r.json()
+        d = answer["daily"]
         days = {day: {"max": hi, "min": lo, "rain": rain} for day, hi, lo, rain in zip(
             d["time"], d["temperature_2m_max"], d["temperature_2m_min"], d["precipitation_sum"])}
     except (httpx.HTTPError, ValueError, KeyError) as e:
         raise OnlineError("Der Wetterdienst ist nicht erreichbar.") from e
+    if not town.get("tz") and answer.get("timezone"):
+        town["tz"] = answer["timezone"]
+        db.put(con, "town", json.dumps(town))
+        where.load(town)
     data = {"at": now().isoformat(timespec="minutes"), "days": days}
     db.put(con, "weather", json.dumps(data))
     return data

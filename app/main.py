@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
 
-from . import auth, backup, care, db, jobs, online, photos
+from . import auth, backup, care, db, jobs, online, photos, sun, where
 from . import services as sv
 from .catalog import SPECIES, match_species
 from .clock import now, parse, today
@@ -22,12 +22,13 @@ from .clock import now, parse, today
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # its log lines would contain API keys
 HERE = Path(__file__).parent
-MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
-               "November", "Dezember"]
+MONTH_NAMES = care.MONTHS
 MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MATERIALS = {"kunststoff": "Kunststoff", "keramik": "Glasierte Keramik", "ton": "Unglasierter Ton", "sonstiges": "Sonstiges"}
-WINDOWS = {"S": "Süd", "W": "West", "O": "Ost", "N": "Nord", "-": "kein Fenster"}
+WINDOWS = {"N": "Nord", "NO": "Nordost", "O": "Ost", "SO": "Südost", "S": "Süd", "SW": "Südwest", "W": "West",
+           "NW": "Nordwest", "-": "ohne"}
+VIEWS = {0: "Frei", 1: "Teilweise verdeckt", 2: "Stark verdeckt"}
 READINGS = {"bodenfeuchte": "%", "temperatur": "°C", "luftfeuchte": "%", "licht": "lx"}
 
 
@@ -101,7 +102,7 @@ def f_months(text):
 templates.env.filters.update(day=f_day, rel=f_rel, num=f_num, months=f_months,
                              upfirst=lambda t: t[:1].upper() + t[1:],
                              weekday=lambda d: DAYS[as_date(d).weekday()])
-templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS, MONTH_NAMES=MONTH_NAMES,
+templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, VIEWS=VIEWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS, MONTH_NAMES=MONTH_NAMES,
                              READINGS=READINGS, today=today, interval_now=sv.interval_now,
                              soil_test=soil_test, level=level, DAYS=DAYS,
                              version=int((HERE / "static/style.css").stat().st_mtime))
@@ -182,9 +183,12 @@ async def guard(request: Request, call_next):
                 return RedirectResponse("/login", 303)
             everyone = people(con)
             request.state.person = find_person(request, everyone)
+            has_town = bool(db.get(con, "town"))
         # At least one person is needed. Only hubs set up with an older version can have none.
         if not everyone and not path.startswith(("/personen", "/logout")):
             return RedirectResponse("/personen", 303)
+        if everyone and not has_town and not path.startswith(("/ort", "/personen", "/logout")):
+            return RedirectResponse("/ort", 303)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -280,7 +284,7 @@ def setup_page(request: Request, con=CON):
 
 @app.post("/einrichten")
 def setup(request: Request, password: str = Form(), names: list[str] = Form(default=[]),
-          who: str = Form(""), town: str = Form(""), con=CON):
+          who: str = Form(""), con=CON):
     if db.get(con, "password"):
         return RedirectResponse("/login", 303)
     if len(password) < 8:
@@ -294,14 +298,7 @@ def setup(request: Request, password: str = Form(), names: list[str] = Form(defa
             raise sv.UserError("Bitte mindestens einen Namen eingeben.")
     auth.set_password(con, password)
     con.commit()
-    message = "Das neue Passwort gilt." if known else \
-        "Willkommen! Lege zuerst einen Platz und dann die erste Pflanze an."
-    if town.strip():
-        try:
-            save_town(con, town)
-        except online.OnlineError as e:
-            message = f"{e} Du kannst den Ort später in den Einstellungen eintragen."
-    response = back(request, message, "/")
+    response = back(request, "Das neue Passwort gilt." if known else "Willkommen! Jetzt fehlt nur noch euer Ort.", "/")
     response.set_cookie(auth.COOKIE, auth.make_token(con), max_age=auth.YEAR, httponly=True, samesite="lax")
     if not known:
         who = str(people(con)[0]["id"])  # the first name is the person holding the phone
@@ -401,7 +398,8 @@ def plant_list(request: Request, archiv: int = 0, con=CON):
 def form_lists(con):
     return dict(categories=[dict(r) for r in db.rows(con, "SELECT * FROM categories ORDER BY sort, id")],
                 places=db.rows(con, "SELECT * FROM places ORDER BY outdoor, room, name"),
-                products=db.rows(con, "SELECT * FROM products ORDER BY name"), species=SPECIES)
+                products=db.rows(con, "SELECT * FROM products ORDER BY name"),
+                species=[{k: s[k] for k in ("name", "botanical", "category", "aliases")} for s in SPECIES])
 
 
 @app.get("/pflanzen/neu")
@@ -428,6 +426,8 @@ async def identify(photo: UploadFile = File(), con=CON):
         known = match_species(botanical=h["botanical"])
         h["category"] = known["category"] if known else ""
         h["toxic"] = known["toxic"] if known else ""
+        if known and known["botanical"].lower() == h["botanical"].lower():
+            h["name"] = known["name"]
         h["name"] = h["name"] or (known["name"] if known else h["botanical"])
     return {"hits": hits}
 
@@ -475,7 +475,8 @@ def plant_page(request: Request, pid: int, con=CON):
                 problems=db.rows(con, "SELECT * FROM problems WHERE plant_id=? ORDER BY closed IS NOT NULL, id DESC", pid),
                 readings=db.rows(con, "SELECT * FROM readings WHERE plant_id=? ORDER BY id DESC LIMIT 6", pid),
                 tips=sv.tips_for(p)[:4], pause=sv.pause_of(p, today()), question=sv.ai_question(p, events),
-                dormant=care.is_dormant(p["water_winter"], today()), interval=sv.interval_now(p))
+                dormant=care.is_dormant(p["water_winter"], today()), wakes=sv.wakes_on(),
+                interval=sv.interval_now(p))
 
 
 @app.get("/pflanzen/{pid}/bearbeiten")
@@ -513,7 +514,7 @@ async def save_plant(request: Request, pid: int, con=CON):
 @app.post("/pflanzen/{pid}/kategorie")
 def set_category(request: Request, pid: int, category_id: int = Form(), con=CON):
     sv.change_category(con, pid, category_id)
-    return back(request, "Kategorie übernommen. Die Werte sind neu gesetzt.", f"/pflanzen/{pid}")
+    return back(request, "Startwerte neu gesetzt.", f"/pflanzen/{pid}")
 
 
 @app.post("/pflanzen/{pid}/umtopfen")
@@ -727,7 +728,7 @@ def delete_trip(request: Request, tid: int, con=CON):
 
 @app.get("/mehr")
 def more(request: Request, con=CON):
-    return page(request, "more.html", con, nav="more")
+    return page(request, "more.html", con, nav="more", town=where.current.name)
 
 
 @app.get("/plaetze")
@@ -735,8 +736,8 @@ def places(request: Request, con=CON):
     here = {}
     for p in sv.plants(con):
         here.setdefault(p["place_id"], []).append((p, bool(sv.spot_check(con, p)[0])))
-    return page(request, "places.html", con, nav="more", here=here,
-                places=db.rows(con, "SELECT * FROM places ORDER BY outdoor, room, name"))
+    return page(request, "places.html", con, nav="more", here=here, places=sv.places_with_count(con),
+                ideas=sv.suggestions(con))
 
 
 @app.get("/plaetze/neu")
@@ -744,34 +745,82 @@ def new_place(request: Request, con=CON):
     return page(request, "place_form.html", con, nav="more", pl=None)
 
 
-@app.get("/plaetze/{lid}")
-def edit_place(request: Request, lid: int, con=CON):
+@app.get("/plaetze/empfehlung")
+def recommend_places(category_id: int, species: str = "", botanical: str = "", con=CON):
+    return sv.rank_places(con, category_id, species, botanical)
+
+
+def place_or_error(con, lid):
     pl = db.one(con, "SELECT * FROM places WHERE id=?", lid)
     if not pl:
         raise sv.UserError("Diesen Platz gibt es nicht.")
-    return page(request, "place_form.html", con, nav="more", pl=pl)
+    return dict(pl)
+
+
+@app.get("/plaetze/{lid}")
+def place_page(request: Request, lid: int, con=CON):
+    pl = place_or_error(con, lid)
+    months = sv.light_profile(pl)
+    own, ideas = sv.fits_here(con, pl)
+    here = [(p, bool(sv.spot_check(con, p)[0])) for p in sv.plants(con) if p["place_id"] == lid]
+    june, december = months[5]["sun"], months[11]["sun"]
+    summer, winter = (june, december) if where.current.lat >= 0 else (december, june)
+    if where.current.tropical:
+        summer, winter = max(june, december), None
+    return page(request, "place.html", con, nav="more", pl=pl, months=months, here=here, own=own, ideas=ideas,
+                summer=summer, winter=winter, full=pl["capacity"] is not None and len(here) >= pl["capacity"],
+                town=where.current.name, cats=sv.CATS)
+
+
+@app.get("/plaetze/{lid}/bearbeiten")
+def edit_place(request: Request, lid: int, con=CON):
+    return page(request, "place_form.html", con, nav="more", pl=place_or_error(con, lid))
 
 
 @app.post("/plaetze")
 def save_place(request: Request, name: str = Form(""), room: str = Form(""), lid: str = Form(""),
                outdoor: str = Form(""), covered: str = Form(""), window: str = Form("-"),
                distance_cm: str = Form(""), curtain: str = Form(""), light: str = Form(""),
-               heater: str = Form(""), min_temp: str = Form(""), note: str = Form(""), con=CON):
+               heater: str = Form(""), min_temp: str = Form(""), note: str = Form(""), view: str = Form("0"),
+               lamp_hours: str = Form(""), capacity: str = Form(""), con=CON):
     if not name.strip():
         raise sv.UserError("Bitte einen Namen für den Platz eingeben.")
-    out, dist = outdoor == "1", whole(distance_cm, "Abstand", 0, 2000)
-    window = window if window in WINDOWS else "-"
-    manual = whole(light, "Licht", 1, 5)
-    values = dict(name=name.strip()[:60], room=room.strip()[:60], outdoor=int(out), covered=int(out and bool(covered)),
-                  window=window, distance_cm=None if out else dist, curtain=int(not out and bool(curtain)),
-                  light=manual or care.estimate_light(window, dist, bool(curtain), out, bool(covered)),
-                  light_auto=int(manual is None), heater=int(not out and bool(heater)),
-                  min_temp=number(min_temp, "Temperatur", -40, 30), note=note.strip())
+    out, manual = outdoor == "1", whole(light, "Licht", 1, 5)
+    values = dict(name=name.strip()[:60], room=room.strip()[:60], outdoor=int(out), covered=int(bool(covered)),
+                  window=window if window in WINDOWS else "-",
+                  distance_cm=None if out else whole(distance_cm, "Abstand", 0, 2000),
+                  curtain=int(not out and bool(curtain)), heater=int(not out and bool(heater)),
+                  min_temp=None if out else number(min_temp, "Temperatur", -40, 30), note=note.strip(),
+                  view=whole(view, "Sicht", 0, 2) or 0, capacity=whole(capacity, "Anzahl Töpfe", 1, 500),
+                  lamp_hours=0 if out else number(lamp_hours, "Pflanzenlampe", 0, 24) or 0,
+                  light=manual or 1, light_auto=int(manual is None))
+    if manual is None:
+        values["light"] = sun.main_level(sv.light_profile(values))
+    adapted = 0
     if lid:
-        db.update(con, "places", whole(lid, "Platz"), values)
+        pid = place_or_error(con, whole(lid, "Platz"))["id"]
+        adapted = sv.update_place(con, pid, values)
     else:
-        db.insert(con, "places", values)
-    return back(request, f"Platz gespeichert. Licht: {care.LIGHT_LABELS[values['light']]}.", "/plaetze")
+        pid = db.insert(con, "places", values)
+    extra = f" Giessabstand bei {adapted} {'Pflanze' if adapted == 1 else 'Pflanzen'} angepasst." if adapted else ""
+    return back(request, f"Platz gespeichert. Licht: {care.LIGHT_LABELS[values['light']]}.{extra}", f"/plaetze/{pid}")
+
+
+@app.post("/umstellen")
+def rearrange(request: Request, plant: int = Form(), place: int = Form(), swap: str = Form(""), con=CON):
+    """Enters a suggested move, or the swap of two plants."""
+    who, old = person_of(request), sv.plant(con, plant)["place_id"]
+    entry = sv.move_plant(con, plant, place, who)
+    if swap and old:
+        sv.move_plant(con, whole(swap, "Pflanze"), old, who)
+        entry = None
+    return back(request, "Umstellung eingetragen. Die Giessabstände passen sich an.", undo=entry)
+
+
+@app.post("/vorschlag-weg")
+def dismiss(request: Request, key: str = Form(), con=CON):
+    con.execute("INSERT OR IGNORE INTO dismissed VALUES(?)", (key[:40],))
+    return back(request, "In Ordnung, dieser Vorschlag kommt nicht wieder.")
 
 
 @app.post("/plaetze/{lid}/loeschen")
@@ -862,16 +911,8 @@ def delete_product(request: Request, fid: int, con=CON):
 def settings(request: Request, con=CON):
     keys = ("ntfy_server", "ntfy_topic", "remind_at", "remind_on", "base_url", "backup_ok", "backup_error")
     return page(request, "settings.html", con, nav="more", s={k: db.get(con, k) for k in keys},
-                has_key=bool(db.get(con, "plantnet_key")), town=db.get_json(con, "town"),
-                weather=db.get_json(con, "weather"),
+                has_key=bool(db.get(con, "plantnet_key")),
                 house=db.rows(con, "SELECT * FROM tasks WHERE plant_id IS NULL ORDER BY id"))
-
-
-def save_town(con, name):
-    db.put(con, "town", json.dumps(online.find_town(name.strip())))
-    db.put(con, "weather", "")
-    con.commit()  # do not lock the database during the next request
-    online.fetch_weather(con)
 
 
 @app.post("/einstellungen/erinnerung")
@@ -897,14 +938,37 @@ def test_message(request: Request, con=CON):
     return back(request, "Testnachricht gesendet.")
 
 
-@app.post("/einstellungen/ort")
-def set_town(request: Request, town: str = Form(""), con=CON):
-    if not town.strip():
-        db.put(con, "town", "")
-        db.put(con, "weather", "")
-        return back(request, "Ort entfernt.")
-    save_town(con, town)
-    return back(request, f"Wetter für {db.get_json(con, 'town')['name']} aktiv.")
+@app.get("/ort")
+def town_page(request: Request, q: str = "", con=CON):
+    hits, error = None, ""
+    if q.strip():
+        try:
+            hits = online.find_towns(q.strip()[:80])
+        except online.OnlineError as e:
+            error = str(e)
+    town = db.get_json(con, "town")
+    return page(request, "town.html", con, nav="more" if town else "", town=town, q=q, hits=hits, error=error,
+                weather=db.get_json(con, "weather"))
+
+
+@app.post("/ort")
+def set_town(request: Request, name: str = Form(""), region: str = Form(""), lat: str = Form(""),
+             lon: str = Form(""), tz: str = Form(""), country: str = Form(""), con=CON):
+    a, o = number(lat, "Breitengrad", -90, 90), number(lon, "Längengrad", -180, 180)
+    if a is None or o is None or not name.strip():
+        raise sv.UserError("Bitte Name, Breitengrad und Längengrad angeben.")
+    first = not db.get(con, "town")
+    label = ", ".join(x for x in (name.strip()[:80], region.strip()[:80]) if x)
+    tz = tz if re.fullmatch(r"[A-Za-z0-9_+/-]{1,60}", tz) else ""
+    sv.set_location(con, {"name": label, "lat": round(a, 2), "lon": round(o, 2), "tz": tz,
+                          "country": country.strip()[:2].upper()})
+    con.commit()  # do not lock the database during the request
+    try:
+        online.fetch_weather(con)
+    except online.OnlineError:
+        pass  # the hourly job tries again
+    return back(request, "Ort gespeichert. Lege jetzt den ersten Platz an." if first else
+                "Ort gespeichert. Jahreszeiten und Licht sind neu berechnet.", "/" if first else "/ort")
 
 
 @app.post("/einstellungen/plantnet")

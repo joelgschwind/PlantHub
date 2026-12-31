@@ -10,13 +10,14 @@
 <label>Name<input name="name" id="name" required maxlength="80" placeholder="z. B. Monstera"></label>
 <label>Art, falls bekannt<input name="species" id="species" list="specieslist" autocomplete="off" placeholder="z. B. Efeutute"><small>Bei bekannten Arten ist die Kategorie schon gewählt.</small></label>
 <input type="hidden" name="botanical" id="botanical">
-<datalist id="specieslist">{% for s in species %}<option value="{{ s.name }}">{{ s.botanical }}</option>{% endfor %}</datalist></section>
+<datalist id="specieslist">{% for s in species %}<option value="{{ s.name }}">{{ s.botanical }}</option>{% for a in s.aliases %}<option value="{{ a }}">{{ s.name }}</option>{% endfor %}{% endfor %}</datalist></section>
 <section class="step stack" data-step>
 <fieldset><legend>Wie möchte sie gepflegt werden?</legend><p class="note">Die Kategorie füllt Giessen, Licht und Düngen mit passenden Werten.</p>
 <div class="cats">{% for c in categories %}<label class="cat"><input type="radio" name="category_id" value="{{ c.id }}" data-key="{{ c.key or '' }}" required><span>{{ m.art(c.key, c.icon) }}<b>{{ c.name }}</b><small>{{ c.examples }}</small></span></label>{% endfor %}
 <label class="cat"><input type="radio" name="category_id" value="{{ (categories|selectattr('key','equalto','tropisch')|first).id }}" required><span>{{ m.art('unbekannt') }}<b>Weiss nicht</b><small>Startet mit mittleren Werten</small></span></label></div></fieldset></section>
 <section class="step stack" data-step>
-<label>Platz<select name="place_id">{{ m.place_options(places, None) }}</select>{% if not places %}<small>Du kannst den Platz auch später unter «Mehr» anlegen.</small>{% endif %}</label>
+<div id="spots" class="spots" role="group" aria-label="Empfohlene Plätze" hidden></div>
+<label>Platz<select name="place_id" id="place">{{ m.place_options(places, None) }}</select><small id="why" hidden></small>{% if not places %}<small>Du kannst den Platz auch später unter «Mehr» anlegen.</small>{% endif %}</label>
 <label>Zuletzt gegossen<input type="date" name="last_watered" max="{{ today() }}"><small>Weisst du es nicht? Leer lassen, dann erinnert der Hub heute ans Prüfen.</small></label>
 <details class="fold"><summary>Topf und Herkunft{{ m.icon('chevron-right') }}</summary><div class="stack">
 <div class="pair"><label>Topf in cm<input name="pot_cm" inputmode="decimal" placeholder="Durchmesser"></label><label>Material{{ m.material_select('kunststoff') }}</label></div>

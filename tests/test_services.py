@@ -168,7 +168,7 @@ def test_frost_alert_is_not_repeated_daily(con, summer):
 
 
 def test_spot_check_suggests_better_place(con, summer):
-    dark, good = place(con, name="Ecke", light=1), place(con, name="Ost", light=4)
+    dark, good = place(con, name="Ecke", light=1), place(con, name="Ost", light=4, light_auto=0)
     issues, better = sv.spot_check(con, sv.plant(con, add(con, place_id=dark)))
     assert issues and [b["id"] for b in better] == [good]
 
@@ -186,6 +186,147 @@ def test_forecast_wakes_balcony_flowers_and_repeats_tasks(con, summer):
     summer["day"] = date(2026, 12, 20)
     plan = dict(sv.agenda(con, summer["day"], 200))
     water = [d for d, x in plan.items() if x["water"]]
-    assert min(water) >= date(2027, 3, 10) and len(water) > 90
+    assert date(2027, 3, 1) <= min(water) <= date(2027, 3, 15) and len(water) > 90
     feeding = [d for d, x in plan.items() if any(t["kind"] == "duengen" for t in x["tasks"])]
     assert min(feeding) >= date(2027, 5, 1) and len(feeding) > 5
+
+
+# ---------- version 2: location, species, places ----------
+
+BASEL = {"name": "Basel", "lat": 47.56, "lon": 7.59, "tz": "Europe/Zurich", "country": "CH"}
+SYDNEY = {"name": "Sydney", "lat": -33.87, "lon": 151.21, "tz": "Australia/Sydney", "country": "AU"}
+
+
+def window(con, direction, **kw):
+    return place(con, **{"window": direction, "distance_cm": 20, "light_auto": 1, "light": 4, **kw})
+
+
+def test_species_list_is_sound():
+    from app.catalog import CATEGORIES, COMMON, SPECIES, match_species
+    cats = {c["key"]: c for c in CATEGORIES}
+    assert len(SPECIES) > 250 and len({s["botanical"].lower() for s in SPECIES}) == len(SPECIES)
+    assert len({s["name"].lower() for s in SPECIES}) == len(SPECIES)
+    for s in SPECIES:
+        v = sv.template(cats[s["category"]], s)
+        assert 1 <= (v["light_min"] or 1) <= (v["light_max"] or 5) <= 5, s["name"]
+        assert v["water_summer"] >= 1 and v["rule"], s["name"]
+        assert v["water_winter"] is None or v["water_winter"] >= 1, s["name"]
+    assert COMMON <= {s["name"] for s in SPECIES}
+    for name in ("Bergpalme", "Drachenbaum", "Langblättrige Feige", "Aloe Vera", "Balsamapfel", "Gummibaum",
+                 "Chinesische Feige", "Strelitzie", "Schefflera Arboricola", "Bogenhanf", "Fächerahorn"):
+        assert match_species(name), name
+    assert match_species(botanical="Hoya pubicalyx")["category"] == "baum"  # genus only
+    assert match_species("Irgendwas") is None
+
+
+def test_species_values_win_over_the_category(con, summer):
+    p = sv.plant(con, add(con, "baum", species="Balsamapfel", botanical="Clusia rosea"))
+    assert (p["min_temp"], p["light_max"]) == (18, 5)
+    other = sv.plant(con, add(con, "kaktus", species="Balsamapfel", botanical="Clusia rosea"))
+    assert other["min_temp"] != 18  # the chosen category counts
+
+
+def test_moving_to_the_south_shifts_the_year(con, summer):
+    sv.set_location(con, BASEL)
+    pid = add(con)
+    months = db.one(con, "SELECT months FROM tasks WHERE plant_id=? AND kind='duengen'", pid)["months"]
+    pl = window(con, "N")
+    sv.set_location(con, SYDNEY)
+    shifted = db.one(con, "SELECT months FROM tasks WHERE plant_id=? AND kind='duengen'", pid)["months"]
+    assert "12" in shifted.split(",") and "6" not in shifted.split(",")
+    assert db.one(con, "SELECT light FROM places WHERE id=?", pl)["light"] >= 4  # north is the sunny side
+    sv.set_location(con, BASEL)
+    assert db.one(con, "SELECT months FROM tasks WHERE plant_id=? AND kind='duengen'", pid)["months"] == months
+
+
+def test_feeding_all_year_in_the_tropics(con, summer):
+    sv.set_location(con, {"name": "Singapur", "lat": 1.35, "lon": 103.8, "country": "SG"})
+    pid = add(con)
+    assert db.one(con, "SELECT months FROM tasks WHERE plant_id=? AND kind='duengen'", pid)["months"] == ""
+    sv.set_location(con, BASEL)
+    assert db.one(con, "SELECT months FROM tasks WHERE plant_id=? AND kind='duengen'", pid)["months"]
+
+
+def test_new_location_keeps_learned_intervals(con, summer):
+    sv.set_location(con, BASEL)
+    pid = add(con, place_id=window(con, "S"))
+    sv.check(con, pid, "moist")
+    before = sv.plant(con, pid)
+    sv.set_location(con, SYDNEY)
+    after = sv.plant(con, pid)
+    assert (after["water_summer"], after["water_winter"]) == (before["water_summer"], before["water_winter"])
+
+
+def test_changing_a_place_keeps_learning_in_proportion(con, summer):
+    pl = place(con, light=4, light_auto=0)
+    pid = add(con, place_id=pl)
+    sv.check(con, pid, "moist")
+    old = sv.plant(con, pid)
+    assert sv.update_place(con, pl, {"light": 1}) == 1
+    new = sv.plant(con, pid)
+    assert new["water_summer"] / old["water_summer"] == pytest.approx(new["base_summer"] / old["base_summer"], rel=0.02)
+    assert new["water_summer"] > old["water_summer"]
+    assert sv.update_place(con, pl, {"note": "x"}) == 0
+
+
+def test_best_place_comes_first(con, summer):
+    sv.set_location(con, BASEL)
+    south, east = window(con, "S", name="Süd"), window(con, "O", name="Ost")
+    window(con, "N", name="Flur", distance_cm=400)
+    place(con, name="Balkon", outdoor=1, window="S", light_auto=1)
+    names = [r["name"] for r in sv.rank_places(con, cat(con, "tropisch"), "Monstera", "Monstera deliciosa")]
+    assert names[0] == "Ost"
+    assert sv.rank_places(con, cat(con, "kaktus"))[0]["name"] == "Süd"
+    assert sv.rank_places(con, cat(con, "winterhart"), "Fächerahorn", "Acer palmatum")[0]["name"] == "Balkon"
+    con.execute("UPDATE places SET capacity=0 WHERE id=?", (east,))
+    assert sv.rank_places(con, cat(con, "tropisch"))[0]["name"] != "Ost" and south
+
+
+def test_suggested_move_can_be_accepted_and_undone(con, summer):
+    sv.set_location(con, BASEL)
+    dark, east = window(con, "N", name="Flur", distance_cm=400), window(con, "O", name="Ost")
+    sv.refresh_light(con)
+    pid = add(con, place_id=dark)
+    s, = sv.suggestions(con)
+    assert (s["plant"]["id"], s["place"]["id"], s["swap"]) == (pid, east, None) and "dunkel" in s["reason"]
+    before = sv.plant(con, pid)
+    e = sv.move_plant(con, pid, east)
+    moved = sv.plant(con, pid)
+    assert moved["place_id"] == east and moved["water_summer"] < before["water_summer"]
+    assert sv.suggestions(con) == []
+    sv.undo(con, e)
+    assert sv.plant(con, pid) == before
+
+
+def test_suggestions_leave_plants_in_peace(con, summer):
+    sv.set_location(con, BASEL)
+    dark, east = window(con, "N", name="Flur", distance_cm=400), window(con, "O", name="Ost")
+    pid = add(con, place_id=dark)
+    db.update(con, "plants", pid, {"moved_on": "2026-05-20"})
+    assert sv.suggestions(con) == []
+    db.update(con, "plants", pid, {"moved_on": None, "status": "krank"})
+    assert sv.suggestions(con) == []
+    db.update(con, "plants", pid, {"status": "gesund"})
+    db.update(con, "places", east, {"capacity": 1})
+    assert sv.suggestions(con)
+    con.execute("INSERT INTO dismissed VALUES(?)", (sv.suggestions(con)[0]["key"],))
+    assert sv.suggestions(con) == []
+
+
+def test_swap_when_both_win(con, summer):
+    sv.set_location(con, BASEL)
+    south, north = window(con, "S", capacity=1), window(con, "N", capacity=1)
+    calathea, cactus = add(con, "feucht", name="Calathea", place_id=south), add(con, "kaktus", name="Kaktus", place_id=north)
+    s, = sv.suggestions(con)
+    assert s["swap"] and {s["plant"]["id"], s["swap"]["id"]} == {calathea, cactus}
+
+
+def test_ideas_fit_the_place_and_are_varied(con, summer):
+    sv.set_location(con, BASEL)
+    pl = dict(db.one(con, "SELECT * FROM places WHERE id=?", window(con, "S")))
+    pid = add(con, "kaktus", place_id=window(con, "N", distance_cm=300))
+    own, ideas = sv.fits_here(con, pl)
+    assert [p["id"] for p in own] == [pid] and len(ideas) == 6
+    assert not {s["category"] for s in ideas} & sv.NOT_INSIDE
+    outside = dict(db.one(con, "SELECT * FROM places WHERE id=?", window(con, "S", outdoor=1)))
+    assert {s["category"] for s in sv.fits_here(con, outside)[1]} <= sv.OUTSIDE

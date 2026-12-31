@@ -156,6 +156,7 @@ function setupSteps(form) {
     next.hidden = n === steps.length - 1;
     save.hidden = !next.hidden;
     window.scrollTo(0, 0);
+    form.dispatchEvent(new CustomEvent("step", { detail: n }));
   };
   const forward = () => {
     const bad = [...steps[at].querySelectorAll("input,select")].find((x) => !x.checkValidity());
@@ -183,14 +184,23 @@ function setupNew() {
   const form = $("#newplant");
   if (!form) return;
   setupSteps(form);
-  const list = JSON.parse($("#speciesdata").textContent);
+  const list = JSON.parse($("#speciesdata").textContent), byName = new Map();
+  // Main names win over aliases that another species shares.
+  list.forEach((s) => s.aliases.forEach((a) => byName.set(a.toLowerCase(), s)));
+  list.forEach((s) => [s.name, s.botanical].forEach((n) => byName.set(n.toLowerCase(), s)));
   const pick = (key) => { const r = $(`[data-key="${key}"]`, form); if (r) r.checked = true; };
-  $("#species").addEventListener("input", (e) => {
-    const v = e.target.value.trim().toLowerCase();
-    const s = list.find((x) => x.name.toLowerCase() === v || x.botanical.toLowerCase() === v);
+  const known = () => {
+    const s = byName.get($("#species").value.trim().toLowerCase());
     $("#botanical").value = s ? s.botanical : "";
     if (s) pick(s.category);
+  };
+  $("#species").addEventListener("input", known);
+  // A name such as "Bergpalme" already tells the species.
+  $("#name").addEventListener("change", (e) => {
+    const s = byName.get(e.target.value.trim().toLowerCase());
+    if (s && !$("#species").value) { $("#species").value = s.name; known(); }
   });
+  setupSpots(form);
   const photo = $("#photo"), preview = $("#preview"), button = $("#identify"), hits = $("#hits");
   photo.addEventListener("change", () => {
     const file = photo.files[0];
@@ -228,6 +238,44 @@ function setupNew() {
     }
     button.disabled = false;
     $("span", button).textContent = "Pflanze erkennen";
+  });
+}
+
+// Shows the best places for the chosen plant in the last step.
+function setupSpots(form) {
+  const box = $("#spots"), place = $("#place"), why = $("#why");
+  let all = [];
+  const mark = () => {
+    box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.value === place.value));
+    const at = all.find((x) => String(x.id) === place.value);
+    why.textContent = at ? at.reason : "";
+    why.hidden = !at || !!$("[aria-pressed=true]", box);  // the button already says why
+  };
+  place.addEventListener("change", mark);
+  form.addEventListener("step", async (e) => {
+    const category = new FormData(form).get("category_id");
+    if (e.detail !== 2 || !category || place.options.length < 2) return;
+    const query = new URLSearchParams({ category_id: category, species: $("#species").value, botanical: $("#botanical").value });
+    try {
+      const answer = await fetch("/plaetze/empfehlung?" + query);
+      if (!answer.ok) return;
+      all = await answer.json();
+    } catch { return; }
+    const best = all.filter((x) => x.good).slice(0, 3), title = document.createElement("p");
+    title.className = "note";
+    title.textContent = best.length ? "Hier passt sie am besten:" : "Keiner eurer Plätze passt ganz. Am ehesten:";
+    box.replaceChildren(title, ...(best.length ? best : all.slice(0, 2)).map((x) => {
+      const b = document.createElement("button"), name = document.createElement("b"), text = document.createElement("small");
+      b.type = "button";
+      b.value = x.id;
+      name.textContent = x.name + (x.room ? ", " + x.room : "");
+      text.textContent = x.reason;
+      b.append(name, text);
+      b.addEventListener("click", () => { place.value = b.value; mark(); });
+      return b;
+    }));
+    box.hidden = false;
+    mark();
   });
 }
 

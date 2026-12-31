@@ -1,18 +1,24 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}
 {% block title %}Platz – PlantHub{% endblock %}
+{% macro on(v) %}{% if v %} checked{% endif %}{% endmacro %}
 {% block main %}
-<div class="narrow">{{ m.head(pl.name if pl else 'Neuer Platz', '/plaetze') }}
+<div class="narrow">{{ m.head(pl.name if pl else 'Neuer Platz', '/plaetze/%s' % pl.id if pl else '/plaetze') }}
 <form method="post" action="/plaetze" class="stack" id="placeform"><input type="hidden" name="lid" value="{{ pl.id if pl }}">
 <div class="pair"><label>Raum<input name="room" value="{{ pl.room if pl }}" placeholder="z. B. Wohnzimmer"></label><label>Platz<input name="name" value="{{ pl.name if pl }}" required placeholder="z. B. Fensterbank"></label></div>
-<fieldset class="segment"><legend>Lage</legend><label><input type="radio" name="outdoor" value="0"{% if not pl or not pl.outdoor %} checked{% endif %}><span>Drinnen</span></label><label><input type="radio" name="outdoor" value="1"{% if pl and pl.outdoor %} checked{% endif %}><span>Draussen</span></label></fieldset>
-<label>Himmelsrichtung<select name="window">{% for k, v in WINDOWS.items() %}<option value="{{ k }}"{% if pl and pl.window == k %} selected{% endif %}>{{ v if k != '-' else 'kein Fenster / rundum offen' }}</option>{% endfor %}</select></label>
-<div class="indoor stack"><label>Abstand zum Fenster in cm<input name="distance_cm" inputmode="numeric" value="{{ pl.distance_cm|num if pl }}"></label>
-<label class="tick"><input type="checkbox" name="curtain" value="1"{% if pl and pl.curtain %} checked{% endif %}>Vorhang davor</label>
-<label class="tick"><input type="checkbox" name="heater" value="1"{% if pl and pl.heater %} checked{% endif %}>Heizkörper in der Nähe</label></div>
-<div class="outdoor"><label class="tick"><input type="checkbox" name="covered" value="1"{% if pl and pl.covered %} checked{% endif %}>Regengeschützt, zum Beispiel unter einem Balkon</label></div>
-<label>Licht{{ m.light_select('light', pl.light if pl and not pl.light_auto, 'Automatisch schätzen') }}</label>
-<div class="indoor"><label>Kälteste Temperatur im Winter in °C<input name="min_temp" value="{{ pl.min_temp|num if pl }}"><small>Leer lassen, wenn normal geheizt.</small></label></div>
-<label>Notiz<input name="note" value="{{ pl.note if pl }}"></label>
+<fieldset class="segment"><legend>Lage</legend><label><input type="radio" name="outdoor" value="0"{{ on(not pl or not pl.outdoor) }}><span>Drinnen</span></label><label><input type="radio" name="outdoor" value="1"{{ on(pl and pl.outdoor) }}><span>Draussen</span></label></fieldset>
+<fieldset><legend>Himmelsrichtung</legend><p class="note"><span class="indoor">Wohin schaut das Fenster?</span><span class="outdoor">Wohin ist der Platz offen?</span> Der Kompass im Handy zeigt es.</p>
+<div class="rose">{% for k in ('NW','N','NO','W','-','O','SW','S','SO') %}<label><input type="radio" name="window" value="{{ k }}"{{ on(pl and pl.window == k) }} required><span>{% if k == '-' %}<span class="indoor">kein Fenster</span><span class="outdoor">rundum offen</span>{% else %}{{ WINDOWS[k] }}{% endif %}</span></label>{% endfor %}</div></fieldset>
+<label class="indoor">Abstand zum Fenster in cm<input name="distance_cm" inputmode="numeric" value="{{ pl.distance_cm|num if pl }}" placeholder="0 = direkt am Fenster"></label>
+<div><label class="tick indoor"><input type="checkbox" name="curtain" value="1"{{ on(pl and pl.curtain) }}>Heller Vorhang davor</label>
+<label class="tick indoor"><input type="checkbox" name="heater" value="1"{{ on(pl and pl.heater) }}>Heizkörper in der Nähe</label>
+<label class="tick"><input type="checkbox" name="covered" value="1"{{ on(pl and pl.covered) }}><span class="indoor">Balkon oder Vordach über dem Fenster</span><span class="outdoor">Regengeschützt, zum Beispiel unter einem Balkon</span></label></div>
+<details class="fold"{% if pl and (pl.view or pl.lamp_hours or pl.capacity or not pl.light_auto or pl.min_temp is not none or pl.note) %} open{% endif %}><summary>Genauer, falls nötig{{ m.icon('chevron-right') }}</summary><div class="stack">
+<label>Sicht zum Himmel<select name="view">{% for k, v in VIEWS.items() %}<option value="{{ k }}"{% if pl and pl.view == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select><small>Verdeckt durch Bäume oder das Haus gegenüber.</small></label>
+<div class="pair"><label class="indoor">Pflanzenlampe, Stunden am Tag<input name="lamp_hours" inputmode="decimal" value="{{ pl.lamp_hours|num if pl and pl.lamp_hours }}"></label><label>Platz für … Töpfe<input name="capacity" inputmode="numeric" value="{{ pl.capacity|num if pl }}"></label></div>
+<label>Licht{{ m.light_select('light', pl.light if pl and not pl.light_auto, 'Automatisch berechnen') }}</label>
+<label class="indoor">Kälteste Temperatur im Winter in °C<input name="min_temp" value="{{ pl.min_temp|num if pl }}"><small>Leer lassen, wenn normal geheizt.</small></label>
+<label>Notiz<input name="note" value="{{ pl.note if pl }}"></label></div></details>
+{% if pl %}<p class="note">Ändert sich das Licht, passt der Hub die Giessabstände der Pflanzen hier an.</p>{% endif %}
 <div class="bar"><button class="primary">{{ m.icon("check") }}Platz speichern</button></div></form>
 {% if pl %}<div class="foot">{{ m.post('/plaetze/%s/loeschen' % pl.id, 'Platz löschen', 'text', {}, 'Diesen Platz löschen?', False) }}</div>{% endif %}</div>
 {% endblock %}

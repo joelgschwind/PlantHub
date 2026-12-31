@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Ort – PlantHub{% endblock %}
+{% block main %}
+<div class="narrow">{{ m.head('Euer Ort' if town else 'Wo wohnt ihr?', '/mehr' if town) }}
+{% if town %}<p class="where">{{ m.icon('map-pin') }}<span><b>{{ town.name }}</b><small>{{ town.lat|num }}, {{ town.lon|num }}{% if weather %}. Wetter von {{ weather.at[11:16] }} Uhr{% endif %}</small></span></p>{% endif %}
+<p class="note">Daraus berechnet der Hub Tageslänge, Jahreszeiten, Licht am Fenster und das Wetter für draussen. Der Ortsname genügt, eine Adresse braucht es nicht.</p>
+<form action="/ort" class="search wide">{{ m.icon('search') }}<input type="search" name="q" value="{{ q }}" required aria-label="Ort suchen" placeholder="{{ 'Anderer Ort' if town else 'z. B. Basel' }}" autocomplete="address-level2"><button class="primary">Suchen</button></form>
+{% if error %}<p class="alert">{{ m.icon('triangle-alert') }}<span>{{ error }}</span></p>{% endif %}
+{% if hits is not none %}{% if hits %}<section><h2>Welcher Ort ist es?</h2><div class="rows">{% for h in hits %}<form method="post" action="/ort">{% for k in ('name','region','lat','lon','tz','country') %}<input type="hidden" name="{{ k }}" value="{{ h[k] }}">{% endfor %}<button class="row"><span class="ric">{{ m.icon('map-pin') }}</span><span class="rt"><b>{{ h.name }}</b><small>{{ h.region }}</small></span>{{ m.icon('chevron-right') }}</button></form>{% endfor %}</div></section>
+{% elif not error %}<p class="empty">Nichts gefunden. Versuche es mit der nächsten grösseren Stadt.</p>{% endif %}{% endif %}
+<details class="fold manual"{% if error %} open{% endif %}><summary>Ohne Internet: Koordinaten eintragen{{ m.icon('chevron-right') }}</summary><form method="post" action="/ort" class="stack"><label>Name<input name="name" required maxlength="80" placeholder="z. B. Zuhause"></label><div class="pair"><label>Breitengrad<input name="lat" required placeholder="z. B. 47.56"></label><label>Längengrad<input name="lon" required placeholder="z. B. 7.59"></label></div><p class="note">Süden und Westen mit Minus, zum Beispiel -33.87 für Sydney.</p><button class="soft">Ort speichern</button></form></details>
+<p class="note foot">Ortssuche und Wetter: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (CC BY 4.0)</p></div>
+{% endblock %}

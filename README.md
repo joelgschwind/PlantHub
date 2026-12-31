@@ -12,7 +12,10 @@ your network, and tells you each day which plants to check. The app itself is in
 - **14 categories with default values**, from tropical plants to balcony flowers. Editable, and you can add your own.
 - Feeding, repotting, pruning and your own tasks, each with active months. Feeding pauses for new, sick or
   freshly repotted plants and never appears on dry soil.
-- Places with light estimate and a warning when a plant does not fit.
+- **About 350 species** with their own values where they differ from the category.
+- **Works anywhere in the world.** Seasons, time zone, light and weather follow the town you choose.
+- Places with light for every month, calculated from the sun's path and eight window directions. The hub warns
+  when a plant does not fit, suggests better spots, and lists plants that would suit a place.
 - Rain, heat and frost for plants outside (Open-Meteo, no account needed).
 - One daily reminder on iPhone and Android through the free ntfy app.
 - For one person or as many as you like. The history shows who did what.
@@ -51,8 +54,7 @@ You need Raspberry Pi OS (64-bit) and a terminal on the Pi.
 
 5. Add it to the home screen: on iPhone *Share → Add to Home Screen*, on Android *Menu → Add to Home screen*.
 
-6. In the app, open **Mehr → Einstellungen** and follow the three steps for reminders.
-   Enter your town there if you have plants outside.
+6. Choose your town when the app asks for it. Then open **Mehr → Erinnerungen** and follow the three steps.
 
 PlantHub starts by itself after a power cut. In your router, give the Pi a fixed address.
 
@@ -63,6 +65,9 @@ cd PlantHub
 git pull
 docker compose up -d --build
 ```
+
+Your plants, history and learned intervals stay. When you update to version 2, the app asks once for your town if
+you have not entered one yet.
 
 ## Backup and restore
 
@@ -111,14 +116,17 @@ Do you still know the password? Then change it in the app under **Mehr → Passw
 - Plants, photos, password and reminder topic stay in the `data` folder on the Pi. Git ignores it.
 - Do not open a port to the internet. For access from outside, use a VPN such as Tailscale.
 - Reminder texts pass through ntfy.sh. The topic works like a password. You can enter your own ntfy server instead.
-- Open-Meteo receives your town's coordinates, and Pl@ntNet only the photos you ask it to identify.
+- Open-Meteo receives the town you search for and its coordinates, and Pl@ntNet only the photos you ask it to identify.
 
 ## Code
 
 | File | Purpose |
 | --- | --- |
 | `app/care.py` | Care rules as pure functions |
-| `app/catalog.py` | Categories, common species, tips |
+| `app/catalog.py` | Categories and tips |
+| `app/species.csv` | Species; a value is only filled in where it differs from the category |
+| `app/sun.py` | Sun position, day length, light per month |
+| `app/where.py` | The home location, used by seasons, clock and light |
 | `app/services.py` | Everything that changes plant data |
 | `app/main.py` | Web pages |
 | `app/jobs.py` | Reminder, weather, frost alert, backup |

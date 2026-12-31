@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app import care
+from app import care, sun, where
 
 JUL, JAN = date(2026, 7, 10), date(2026, 1, 10)
 
@@ -23,7 +23,7 @@ def test_seasons_blend_without_jumps():
 def test_interval_follows_season():
     assert care.water_interval(7, 14, JUL) == 7
     assert care.water_interval(7, 14, JAN) == 14
-    assert 10 <= care.water_interval(7, 14, date(2026, 10, 16)) <= 11
+    assert 9 <= care.water_interval(7, 14, date(2026, 10, 12)) <= 12
 
 
 def test_seasonal_plants_sleep_in_winter():
@@ -94,13 +94,59 @@ def test_weather():
     assert shift(JAN, None, JAN, True, 0, -2)[0] == JAN + timedelta(days=1)
 
 
-@pytest.mark.parametrize("window,distance,curtain,light", [
-    ("S", 20, False, 5), ("S", 100, False, 4), ("O", 30, True, 3), ("N", 20, False, 3), ("N", 300, True, 1), ("-", None, False, 1)])
-def test_light_estimate(window, distance, curtain, light):
-    assert care.estimate_light(window, distance, curtain) == light
+BASEL, SYDNEY, SINGAPORE = 47.56, -33.87, 1.35
 
 
-def test_spot_problems():
-    assert care.spot_problems(4, 3, 4, None, 15) == []
-    assert "Zu dunkel" in care.spot_problems(1, 3, 4, None, 15)[0]
-    assert "kalt" in care.spot_problems(4, 3, 4, 8, 15)[0]
+def level(lat, *a, **k):
+    return sun.main_level(sun.profile(lat, *a, **k))
+
+
+@pytest.mark.parametrize("window,distance,expected", [
+    ("S", 20, 5), ("SO", 20, 5), ("SW", 20, 5), ("O", 20, 4), ("W", 20, 4), ("NO", 20, 4), ("N", 20, 3),
+    ("S", 200, 2), ("N", 200, 1), ("-", 0, 1)])
+def test_light_by_direction(window, distance, expected):
+    assert level(BASEL, window, distance) == expected
+
+
+def test_light_follows_the_place_on_earth():
+    assert level(SYDNEY, "N", 20) > level(SYDNEY, "S", 20)
+    assert len({m["level"] for m in sun.profile(SINGAPORE, "O", 20)}) == 1
+    assert level(BASEL, "S", 20, curtain=True) < level(BASEL, "S", 20)
+    assert level(BASEL, "S", 20, view=2) < level(BASEL, "S", 20)
+    assert level(BASEL, "-", lamp=12) == 4
+    for lat in (-90, -70, 0, 70, 90):  # polar day and night must not crash
+        assert len(sun.profile(lat, "S", 20)) == 12 and 0 <= sun.day_length(lat, JUL) <= 24
+
+
+def test_day_length_is_right():
+    assert sun.day_length(BASEL, date(2026, 6, 21)) == pytest.approx(16.0, abs=0.15)
+    assert sun.day_length(BASEL, date(2026, 12, 21)) == pytest.approx(8.4, abs=0.15)
+
+
+def test_seasons_around_the_world():
+    where.load({"name": "Sydney", "lat": SYDNEY, "lon": 151.2, "tz": "Australia/Sydney", "country": "AU"})
+    assert care.winter_weight(JUL) > 0.5 and care.winter_weight(JAN) == 0
+    assert where.current.northern_month(12) == 6 and where.current.northern_month(3) == 9
+    where.load({"name": "Singapur", "lat": SINGAPORE, "lon": 103.8})
+    assert where.current.tropical and care.water_interval(7, 14, JAN) == 7
+    where.load({"name": "Zürich, Zürich, CH", "lat": 47.4, "lon": 8.5})
+    assert where.current.country == "CH" and not where.current.tropical
+
+
+NEEDS = {"light_min": 3, "light_max": 4, "min_temp": 15, "cat_key": "tropisch"}
+
+
+def test_fit():
+    def fit(window, distance, **k):
+        return care.fit(NEEDS, sun.profile(BASEL, window, distance), **k)
+    assert fit("O", 20) == (0, [])
+    assert "Zu dunkel" in fit("N", 300)[1][0]
+    cost, issues = fit("S", 20)
+    assert cost and "Zu sonnig" in issues[0]
+    assert "kalt" in fit("O", 20, place_min_temp=8)[1][0]
+
+
+def test_month_span():
+    assert care.month_span([11, 12, 1, 2]) == "November bis Februar"
+    assert care.month_span([5]) == "Mai" and care.month_span([4, 5, 9]) == "April bis Mai und September"
+    assert care.month_span(range(1, 13)) == "das ganze Jahr"

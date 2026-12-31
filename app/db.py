@@ -72,6 +72,12 @@ CREATE TABLE people_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NUL
 INSERT INTO people_new SELECT id, name FROM people;
 DROP TABLE people;
 ALTER TABLE people_new RENAME TO people;
+""", """
+ALTER TABLE places ADD COLUMN view INTEGER DEFAULT 0;
+ALTER TABLE places ADD COLUMN lamp_hours REAL DEFAULT 0;
+ALTER TABLE places ADD COLUMN capacity INTEGER;
+ALTER TABLE plants ADD COLUMN moved_on TEXT;
+CREATE TABLE dismissed (key TEXT PRIMARY KEY);
 """]
 
 
@@ -97,6 +103,7 @@ def session():
 
 
 def init():
+    from . import services, where
     from .catalog import CATEGORIES, HOUSE_TASKS
     from .clock import today
     (DATA / PHOTOS).mkdir(parents=True, exist_ok=True)
@@ -116,6 +123,9 @@ def init():
         put(con, "ntfy_server", "https://ntfy.sh")
         put(con, "remind_at", "08:30")
         put(con, "base_url", "http://planthub.local:8080")
+    where.load(get_json(con, "town"))
+    if 0 < version < 3 and where.current.name:
+        services.refresh_light(con)
     con.commit()
     con.close()
 

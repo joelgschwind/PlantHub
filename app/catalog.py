@@ -2,7 +2,10 @@
 
 All numbers are starting points from common practice. Every value can be changed in the app.
 Light scale: 1 dunkel, 2 halbschattig, 3 mässig hell, 4 hell, 5 volle Sonne.
+Months are written for the northern hemisphere and shifted for homes in the south.
 """
+import csv
+from pathlib import Path
 
 
 def _cat(key, name, icon, examples, rule, ws, ww, lmin, lmax, tmin, feed, fdays, fmonths,
@@ -87,78 +90,76 @@ HOUSE_TASKS = [
          interval_days=120, months="", first=60),
 ]
 
-G, U = "giftig", "ungiftig"
-# (German name, botanical name, category, toxicity). Toxicity is left out when unsure.
-_SPECIES = [
-    ("Monstera", "Monstera deliciosa", "tropisch", G), ("Fensterblatt", "Monstera adansonii", "tropisch", G),
-    ("Efeutute", "Epipremnum aureum", "tropisch", G), ("Philodendron", "Philodendron hederaceum", "tropisch", G),
-    ("Purpurtute", "Syngonium podophyllum", "tropisch", G), ("Dieffenbachie", "Dieffenbachia seguine", "tropisch", G),
-    ("Pfeilblatt", "Alocasia amazonica", "tropisch", G), ("Grünlilie", "Chlorophytum comosum", "tropisch", U),
-    ("Efeu", "Hedera helix", "tropisch", G), ("Dreimasterblume", "Tradescantia zebrina", "tropisch", ""),
-    ("Kolbenfaden", "Aglaonema commutatum", "tropisch", G), ("Zimmeraralie", "Fatsia japonica", "tropisch", ""),
-    ("Bananenpflanze", "Musa acuminata", "tropisch", U), ("Ufopflanze", "Pilea peperomioides", "tropisch", U),
-    ("Zwergpfeffer", "Peperomia obtusifolia", "tropisch", U), ("Wachsblume", "Hoya carnosa", "baum", U),
-    ("Calathea", "Goeppertia orbifolia", "feucht", U), ("Pfeilwurz", "Maranta leuconeura", "feucht", U),
-    ("Einblatt", "Spathiphyllum wallisii", "feucht", G), ("Schwertfarn", "Nephrolepis exaltata", "feucht", U),
-    ("Frauenhaarfarn", "Adiantum raddianum", "feucht", U), ("Nestfarn", "Asplenium nidus", "feucht", U),
-    ("Zypergras", "Cyperus alternifolius", "feucht", ""), ("Mosaikpflanze", "Fittonia albivenis", "feucht", U),
-    ("Gummibaum", "Ficus elastica", "baum", G), ("Birkenfeige", "Ficus benjamina", "baum", G),
-    ("Geigenfeige", "Ficus lyrata", "baum", G), ("Drachenbaum", "Dracaena marginata", "baum", G),
-    ("Strahlenaralie", "Schefflera arboricola", "baum", G), ("Yucca-Palme", "Yucca elephantipes", "baum", G),
-    ("Strelitzie", "Strelitzia nicolai", "baum", G), ("Kentiapalme", "Howea forsteriana", "baum", U),
-    ("Goldfruchtpalme", "Dypsis lutescens", "tropisch", U), ("Bergpalme", "Chamaedorea elegans", "tropisch", U),
-    ("Zimmertanne", "Araucaria heterophylla", "baum", ""), ("Glückskastanie", "Pachira aquatica", "baum", ""),
-    ("Bogenhanf", "Dracaena trifasciata", "robust", G), ("Glücksfeder", "Zamioculcas zamiifolia", "robust", G),
-    ("Schusterpalme", "Aspidistra elatior", "robust", U), ("Elefantenfuss", "Beaucarnea recurvata", "robust", U),
-    ("Echeveria", "Echeveria elegans", "sukkulent", U), ("Aloe vera", "Aloe vera", "sukkulent", G),
-    ("Geldbaum", "Crassula ovata", "sukkulent", G), ("Haworthie", "Haworthiopsis attenuata", "sukkulent", U),
-    ("Erbsenpflanze", "Curio rowleyanus", "sukkulent", G), ("Flammendes Käthchen", "Kalanchoe blossfeldiana", "sukkulent", G),
-    ("Leuchterblume", "Ceropegia woodii", "sukkulent", ""), ("Wolfsmilch", "Euphorbia trigona", "sukkulent", G),
-    ("Goldkugelkaktus", "Echinocactus grusonii", "kaktus", ""), ("Feigenkaktus", "Opuntia microdasys", "kaktus", ""),
-    ("Warzenkaktus", "Mammillaria hahniana", "kaktus", ""), ("Säulenkaktus", "Cereus repandus", "kaktus", ""),
-    ("Schmetterlingsorchidee", "Phalaenopsis amabilis", "orchidee", U), ("Dendrobium", "Dendrobium nobile", "orchidee", ""),
-    ("Frauenschuh", "Paphiopedilum insigne", "orchidee", ""),
-    ("Anthurie", "Anthurium andraeanum", "bluehend", G), ("Usambaraveilchen", "Saintpaulia ionantha", "bluehend", U),
-    ("Begonie", "Begonia rex", "bluehend", G), ("Bromelie", "Guzmania lingulata", "bluehend", U),
-    ("Zimmerhibiskus", "Hibiscus rosa-sinensis", "bluehend", ""), ("Amaryllis", "Hippeastrum vittatum", "bluehend", G),
-    ("Clivie", "Clivia miniata", "winter", G),
-    ("Alpenveilchen", "Cyclamen persicum", "winter", G), ("Weihnachtskaktus", "Schlumbergera truncata", "winter", U),
-    ("Weihnachtsstern", "Euphorbia pulcherrima", "winter", G), ("Zimmerazalee", "Rhododendron simsii", "winter", G),
-    ("Olivenbaum", "Olea europaea", "mediterran", U), ("Zitronenbaum", "Citrus limon", "mediterran", ""),
-    ("Oleander", "Nerium oleander", "mediterran", G), ("Feigenbaum", "Ficus carica", "mediterran", G),
-    ("Bougainvillea", "Bougainvillea glabra", "mediterran", ""), ("Engelstrompete", "Brugmansia suaveolens", "mediterran", G),
-    ("Hanfpalme", "Trachycarpus fortunei", "winterhart", U),
-    ("Basilikum", "Ocimum basilicum", "kraeuter", U), ("Petersilie", "Petroselinum crispum", "kraeuter", ""),
-    ("Minze", "Mentha spicata", "kraeuter", ""), ("Schnittlauch", "Allium schoenoprasum", "kraeuter", ""),
-    ("Rosmarin", "Salvia rosmarinus", "mediterran", U), ("Thymian", "Thymus vulgaris", "winterhart", U),
-    ("Salbei", "Salvia officinalis", "winterhart", U), ("Tomate", "Solanum lycopersicum", "balkon", ""),
-    ("Geranie", "Pelargonium zonale", "balkon", ""), ("Petunie", "Petunia hybrida", "balkon", U),
-    ("Fuchsie", "Fuchsia magellanica", "balkon", U), ("Stiefmütterchen", "Viola wittrockiana", "balkon", U),
-    ("Buchs", "Buxus sempervirens", "winterhart", G), ("Lavendel", "Lavandula angustifolia", "winterhart", ""),
-    ("Hortensie", "Hydrangea macrophylla", "winterhart", G), ("Japanischer Ahorn", "Acer palmatum", "winterhart", ""),
-    ("Kirschlorbeer", "Prunus laurocerasus", "winterhart", G), ("Funkie", "Hosta sieboldiana", "winterhart", ""),
-    ("Rose", "Rosa chinensis", "winterhart", U), ("Heidekraut", "Calluna vulgaris", "winterhart", ""),
-    ("Venusfliegenfalle", "Dionaea muscipula", "fleisch", U), ("Sonnentau", "Drosera capensis", "fleisch", U),
-    ("Kannenpflanze", "Nepenthes alata", "fleisch", U),
-]
-SPECIES = [dict(name=n, botanical=b, category=c, toxic=t) for n, b, c, t in _SPECIES]
+RULES = {"o": "Giessen, wenn die Oberfläche gerade antrocknet",
+         "t": "Giessen, wenn die obersten 2–3 cm trocken sind",
+         "z": "Giessen, wenn zwei Drittel der Erde trocken sind",
+         "g": "Giessen, wenn die Erde ganz trocken ist"}
+
+
+def _load_species():
+    """species.csv: a value is only filled in where a species differs from its category.
+
+    light: "3-4" · days: "7/13" summer and winter, "2/-" for a winter break · rule: letter from RULES or own text
+    """
+    def num(v):
+        return float(v) if v not in ("", "-") else None
+
+    out = []
+    with open(Path(__file__).parent / "species.csv", encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f, delimiter="|"):
+            own = {}
+            if r["light"]:
+                own["light_min"], own["light_max"] = map(int, r["light"].split("-"))
+            if r["min_temp"]:
+                own["min_temp"] = num(r["min_temp"])
+            if r["days"]:
+                own["water_summer"], own["water_winter"] = map(num, r["days"].split("/"))
+            if r["rule"]:
+                own["rule"] = RULES.get(r["rule"], r["rule"])
+            out.append(dict(name=r["name"], botanical=r["botanical"], category=r["category"], toxic=r["toxic"],
+                            aliases=[a.strip() for a in r["aliases"].split(",") if a.strip()], own=own))
+    return out
+
+
+SPECIES = _load_species()
+_BY_NAME = {}
+for _s in SPECIES:
+    for _n in (_s["name"], _s["botanical"]):
+        _BY_NAME[_n.lower()] = _s
+for _s in SPECIES:
+    for _n in _s["aliases"]:
+        _BY_NAME.setdefault(_n.lower(), _s)
+
+
+# Easy to find in shops and easy to keep. They come first when the hub suggests plants to buy.
+COMMON = set("""Monstera, Efeutute, Gefleckte Efeutute, Philodendron, Purpurtute, Grünlilie, Efeu, Dreimasterblume,
+Kolbenfaden, Zimmeraralie, Ufopflanze, Zwergpfeffer, Goldfruchtpalme, Bergpalme, Steckenpalme, Zwergdattelpalme, Kroton,
+Bananenpflanze, Calathea, Pfeilwurz, Einblatt, Schwertfarn, Nestfarn, Geweihfarn, Zypergras, Wachsblume, Gummibaum,
+Birkenfeige, Geigenfeige, Langblättrige Feige, Chinesische Feige, Balsamapfel, Drachenbaum, Strahlenaralie, Yucca-Palme,
+Strelitzie, Kentiapalme, Glückskastanie, Bogenhanf, Glücksfeder, Schusterpalme, Elefantenfuss, Echeveria, Aloe vera,
+Geldbaum, Haworthie, Gasterie, Flammendes Käthchen, Christusdorn, Leuchterblume, Goldkugelkaktus, Warzenkaktus,
+Säulenkaktus, Rutenkaktus, Schmetterlingsorchidee, Frauenschuh, Anthurie, Usambaraveilchen, Bromelie, Begonie,
+Zimmerhibiskus, Weihnachtskaktus, Venusfliegenfalle, Basilikum, Minze, Schnittlauch, Petersilie, Zitronenmelisse, Oregano,
+Olivenbaum, Zitronenbaum, Oleander, Rosmarin, Bougainvillea, Dipladenie, Tomate, Chili, Geranie, Petunie, Fuchsie,
+Männertreu, Kapkörbchen, Eisbegonie, Fleissiges Lieschen, Edellieschen, Thymian, Salbei, Lavendel, Hortensie, Fächerahorn,
+Funkie, Purpurglöckchen, Skimmie, Christrose, Hauswurz, Erdbeere, Rose""".replace("\n", " ").split(", "))
 
 
 def match_species(name="", botanical=""):
-    """Best built-in entry: exact names first, then the genus (toxicity only on an exact match)."""
-    n, b = name.strip().lower(), botanical.strip().lower()
-    for s in SPECIES:
-        if (n and n == s["name"].lower()) or (n and n == s["botanical"].lower()) \
-                or (b and b == s["botanical"].lower()):
-            return s
-    genus = b.split()[0] if b else ""
+    """Best built-in entry: exact names first, then the genus, which only tells the category."""
+    for text in (botanical, name):
+        found = _BY_NAME.get(text.strip().lower())
+        if found:
+            return found
+    genus = botanical.split()[0].lower() if botanical.strip() else ""
     for s in SPECIES:
         if genus and genus == s["botanical"].split()[0].lower():
-            return {**s, "toxic": ""}
+            return {**s, "toxic": "", "own": {}}
     return None
 
 
-# cats: only these categories; no: never these; months: only then; when: condition on plant or spot.
+# cats: only these categories; no: never these; months: only then; when: condition on plant or spot;
+# countries: only there.
 TIPS = [
     dict(text="Die Tage werden länger: jetzt langsam wieder mit halber Dosis düngen.", months=[3],
          no=["fleisch", "winter", "balkon", "winterhart"]),
@@ -197,7 +198,8 @@ TIPS = [
          cats=["mediterran"], months=[11, 12, 1, 2]),
     dict(text="Gelbe Blätter mit grünen Adern deuten auf Eisenmangel hin. Zitrusdünger hilft.", cats=["mediterran"]),
     dict(text="Erst nach den Eisheiligen Mitte Mai dauerhaft nach draussen.",
-         cats=["mediterran", "balkon", "kraeuter"], months=[4, 5]),
+         cats=["mediterran", "balkon", "kraeuter"], months=[4, 5],
+         countries=["CH", "DE", "AT", "LI"]),
     dict(text="Vor dem Einräumen auf Schädlinge prüfen und zwei Wochen getrennt stellen.",
          months=[9, 10], when="outdoor", no=["winterhart", "balkon"]),
     dict(text="Basilikum immer triebweise über einem Blattpaar ernten, nicht einzelne Blätter zupfen.",
@@ -215,6 +217,6 @@ TIPS = [
     dict(text="Dreimal in Folge noch feucht: Ist der Topf zu gross oder der Platz zu dunkel?", when="streak"),
     dict(text="Der Abstand hat sich stark verändert. Prüfe Topfgrösse, Licht und Abflussloch.", when="limit"),
     dict(text="Kein Abflussloch: nur wenig giessen und nach dem Giessen immer Restwasser ausleeren.", when="nodrain"),
-    dict(text="Hinter Südfenstern kann die Sommersonne Blätter verbrennen. Ein dünner Vorhang genügt.",
+    dict(text="Hinter sonnigen Fenstern kann die Sommersonne Blätter verbrennen. Ein dünner Vorhang genügt.",
          months=[5, 6, 7, 8], when="sunny", no=["kaktus", "sukkulent", "mediterran", "fleisch", "kraeuter", "balkon"]),
 ]

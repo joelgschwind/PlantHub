@@ -15,8 +15,14 @@ def web():
     with TestClient(app) as c:
         assert c.get("/").url.path == "/einrichten"
         r = c.post("/einrichten", data={"password": "geheim-123", "names": ["Ana", "Ben", " "]})
-        assert r.url.path == "/" and "Willkommen" in r.text
+        assert r.url.path == "/ort" and "Willkommen" in r.text
+        r = c.post("/ort", data={"name": "Basel", "lat": "47.56", "lon": "7.59", "tz": "Europe/Zurich", "country": "ch"})
+        assert r.url.path == "/" and "Ort gespeichert" in r.text
         yield c
+
+
+WITHOUT_V3 = ("ALTER TABLE places DROP COLUMN view; ALTER TABLE places DROP COLUMN lamp_hours;"
+              "ALTER TABLE places DROP COLUMN capacity; ALTER TABLE plants DROP COLUMN moved_on; DROP TABLE dismissed;")
 
 
 def jpeg(size=(2400, 1800)):
@@ -105,7 +111,7 @@ def test_saving_the_edit_form_unchanged_changes_nothing(web):
 
 def test_places_and_trip(web):
     r = web.post("/plaetze", data={"name": "Balkon", "outdoor": "1", "window": "S", "covered": "1"})
-    assert "hell" in r.text and "regengeschützt" in r.text
+    assert "Meist hell" in r.text and "regengeschützt" in web.get("/plaetze").text
     new_plant(web)
     from app.clock import today
     from datetime import timedelta
@@ -212,7 +218,8 @@ def test_setup_needs_a_name_for_one_person():
         assert "mindestens einen Namen" in r.text
         with db.session() as con:
             assert not db.get(con, "password")
-        assert c.post("/einrichten", data={"password": "geheim-123", "names": "Solo"}).url.path == "/"
+        assert c.post("/einrichten", data={"password": "geheim-123", "names": "Solo"}).url.path == "/ort"
+        c.post("/ort", data={"name": "Basel", "lat": "47,56", "lon": "7,59"})
         new_plant(c)
         c.cookies.delete("planthub_person")
         c.post("/pflanzen/1/giessen", data={"answer": "ok"})
@@ -240,7 +247,7 @@ def test_removed_person_is_not_replaced_by_the_next_one(web):
 def test_upgrade_from_the_first_version(web):
     """Names, the name saved on the phone, and a hub without any name."""
     with db.session() as con:
-        con.executescript("DROP TABLE people; CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);"
+        con.executescript(WITHOUT_V3 + "DROP TABLE people; CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);"
                           "INSERT INTO people(name) VALUES('Jörg'),('Mia'); PRAGMA user_version=1;")
     db.init()
     assert names() == ["Jörg", "Mia"]
@@ -312,3 +319,62 @@ def test_calendar_months(web):
 def test_unknown_page_goes_home_with_a_message(web):
     r = web.get("/gibtsnicht", headers={"accept": "text/html"})
     assert r.url.path == "/" and "Diese Seite gibt es nicht" in r.text
+
+
+def test_location_is_required_and_searchable(web, monkeypatch):
+    with db.session() as con:
+        db.put(con, "town", "")
+    assert web.get("/pflanzen").url.path == "/ort"
+    hits = [{"name": "Basel", "region": "Basel-Stadt, Schweiz", "lat": 47.56, "lon": 7.57, "tz": "Europe/Zurich", "country": "CH"},
+            {"name": "Basel", "region": "Kansas, USA", "lat": 38.0, "lon": -98.0, "tz": "America/Chicago", "country": "US"}]
+    monkeypatch.setattr(online, "find_towns", lambda q: hits)
+    page = web.get("/ort?q=Basel").text
+    assert "Kansas" in page and "Basel-Stadt" in page
+    back = {"referer": "http://testserver/ort"}
+    assert "zwischen" in web.post("/ort", data={"name": "X", "lat": "99", "lon": "0"}, headers=back).text
+    web.post("/ort", data=hits[1])
+    from app import clock
+    assert clock.now().tzinfo.key == "America/Chicago" and "Kansas" in web.get("/mehr").text
+
+    def down(q):
+        raise online.OnlineError("Die Ortssuche ist nicht erreichbar.")
+    monkeypatch.setattr(online, "find_towns", down)
+    assert "nicht erreichbar" in web.get("/ort?q=Basel").text
+
+
+def test_place_page_and_recommendation(web):
+    web.post("/plaetze", data={"name": "Ecke", "window": "N", "distance_cm": "400", "outdoor": "0"})
+    r = web.post("/plaetze", data={"name": "Fenster", "window": "SO", "distance_cm": "60", "outdoor": "0", "curtain": "1"})
+    assert r.url.path == "/plaetze/2" and "Ideen zum Kaufen" in r.text and "Südost" in r.text
+    new_plant(web, place_id="1")
+    assert "Von euren Pflanzen" in web.get("/plaetze/2").text and "Besser verteilen" in web.get("/plaetze").text
+    best = web.get(f"/plaetze/empfehlung?category_id={cat_id('tropisch')}&species=Monstera").json()
+    assert best[0]["id"] == 2 and best[0]["good"] and not best[1]["good"]
+    r = web.post("/umstellen", data={"plant": "1", "place": "2"}, headers={"referer": "http://testserver/plaetze"})
+    assert "Umstellung eingetragen" in r.text and "Besser verteilen" not in r.text and "Rückgängig" in r.text
+    assert web.get("/plaetze/99").url.path == "/"
+
+
+def test_dismissed_suggestion_stays_away(web):
+    web.post("/plaetze", data={"name": "Ecke", "window": "N", "distance_cm": "400"})
+    web.post("/plaetze", data={"name": "Fenster", "window": "O", "distance_cm": "30"})
+    new_plant(web, place_id="1")
+    assert "Besser verteilen" in web.get("/plaetze").text
+    web.post("/vorschlag-weg", data={"key": "1-2"})
+    assert "Besser verteilen" not in web.get("/plaetze").text
+
+
+def test_upgrade_from_version_one(web):
+    """An existing hub keeps its plants and intervals and gets better light values."""
+    web.post("/plaetze", data={"name": "Fenster", "window": "N", "distance_cm": "20"})
+    new_plant(web, place_id="1")
+    with db.session() as con:
+        before = dict(db.one(con, "SELECT water_summer, water_winter, next_check FROM plants"))
+        db.put(con, "town", '{"name": "Basel, Basel-Stadt, CH", "lat": 47.56, "lon": 7.59}')
+        con.execute("UPDATE places SET light=1")
+        con.executescript(WITHOUT_V3 + "PRAGMA user_version=2;")
+    db.init()
+    with db.session() as con:
+        assert dict(db.one(con, "SELECT water_summer, water_winter, next_check FROM plants")) == before
+        assert db.one(con, "SELECT light FROM places")["light"] == 3
+    assert web.get("/").url.path == "/" and web.get("/plaetze/1").status_code == 200

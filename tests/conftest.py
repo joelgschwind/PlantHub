@@ -22,6 +22,7 @@ def fresh(tmp_path, monkeypatch):
         raise AssertionError("Test tried to use the network")
     monkeypatch.setattr(online.httpx, "get", no_network)
     monkeypatch.setattr(online.httpx, "post", no_network)
+    monkeypatch.setattr(online, "fetch_weather", lambda con: None)
     db.init()
 
 

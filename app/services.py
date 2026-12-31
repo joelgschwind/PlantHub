@@ -1,9 +1,10 @@
 """Everything that changes or combines plant data. Routes and jobs both use these functions."""
 import json
+import zlib
 from datetime import date, timedelta
 
-from . import care, db
-from .catalog import TIPS
+from . import care, db, sun, where
+from .catalog import CATEGORIES, COMMON, SPECIES, TIPS, match_species
 from .clock import now, parse, today
 
 ANSWERS = {"ok": "Gegossen", "moist": "Noch feucht", "dry": "Gegossen, war zu trocken", "later": "Auf morgen verschoben"}
@@ -73,7 +74,10 @@ def undo(con, event_id):
         if newer.get("plant") and before.get("plant") or same_task:
             raise UserError("Es gibt schon einen neueren Eintrag. Bitte zuerst diesen rückgängig machen.")
     if before.get("plant"):
-        db.update(con, "plants", e["plant_id"], before["plant"])
+        state = before["plant"]
+        if state.get("place_id") and not db.one(con, "SELECT 1 FROM places WHERE id=?", state["place_id"]):
+            state["place_id"] = None  # the place was deleted in the meantime
+        db.update(con, "plants", e["plant_id"], state)
     for task_id, due in before.get("tasks", {}).items():
         db.update(con, "tasks", int(task_id), {"next_due": due})
     if before.get("problem"):
@@ -88,6 +92,15 @@ def _check_day(day):
 
 # ---------- plants ----------
 
+def template(c, species=None) -> dict:
+    """Start values of a category, refined by the species when it belongs to that category."""
+    keys = ("rule", "water_summer", "water_winter", "light_min", "light_max", "min_temp")
+    out = {k: c[k] for k in keys}
+    if species and species["category"] == c["key"]:
+        out.update(species["own"])
+    return out
+
+
 def create_plant(con, data: dict, last_watered: date | None = None, repotted: date | None = None) -> int:
     """`data` holds plant columns chosen by the user; everything missing comes from the category."""
     c = db.one(con, "SELECT * FROM categories WHERE id=?", data.get("category_id"))
@@ -97,8 +110,8 @@ def create_plant(con, data: dict, last_watered: date | None = None, repotted: da
         raise UserError("Bitte einen Namen eingeben.")
     day = today()
     factor = _factor(con, data.get("place_id"), data.get("pot_cm"), data.get("pot_material"))
-    summer, winter = care.scaled(c["water_summer"], factor), care.scaled(c["water_winter"], factor)
-    values = dict(rule=c["rule"], light_min=c["light_min"], light_max=c["light_max"], min_temp=c["min_temp"])
+    values = template(c, match_species(data.get("species") or "", data.get("botanical") or ""))
+    summer, winter = care.scaled(values["water_summer"], factor), care.scaled(values["water_winter"], factor)
     values.update({k: v for k, v in data.items() if v is not None})
     values.update(base_summer=summer, base_winter=winter, water_summer=summer, water_winter=winter)
     values["last_watered"] = last_watered.isoformat() if last_watered else None
@@ -115,8 +128,9 @@ def add_category_tasks(con, pid, c, repotted=None):
     day = today()
     spread = timedelta(days=pid * 5 % 45)  # so that not every plant is due on the same day
     if c["feed_days"]:
-        due = care.next_in_months(day, care.month_list(c["feed_months"]))
-        _add_task(con, pid, "duengen", "Düngen", c["feed_days"], c["feed_months"], due, c["feed_text"])
+        feed_months = "" if where.current.tropical else c["feed_months"]
+        due = care.next_in_months(day, care.month_list(feed_months))
+        _add_task(con, pid, "duengen", "Düngen", c["feed_days"], feed_months, due, c["feed_text"])
     if c["repot_days"]:
         months = care.month_list(c["repot_months"])
         if repotted:
@@ -141,7 +155,11 @@ def _rescale(con, p, place_id, pot_cm, material, reset_learning=False):
     """New pot or spot: shift the start value, and either keep or drop what was learned."""
     ratio = _factor(con, place_id, pot_cm, material) / \
         _factor(con, p["place_id"], p["pot_cm"], p["pot_material"])
-    if ratio == 1 and not reset_learning:
+    return _scale(p, ratio, reset_learning)
+
+
+def _scale(p, ratio, reset_learning=False):
+    if abs(ratio - 1) < 1e-9 and not reset_learning:
         return {}
     out = {}
     for s in ("summer", "winter"):
@@ -164,16 +182,56 @@ def update_plant(con, plant_id, values: dict, summer=None, winter=None):
     if typed_w:
         changed.update(base_winter=winter, water_winter=winter)
     if changed:
-        changed.update(at_limit=0, moist_streak=0)
-        new = {**p, **changed}
-        if p["last_watered"]:
-            due = parse(p["last_watered"]) + timedelta(days=interval_now(new))
-            changed["next_check"] = due.isoformat()
+        changed.update(at_limit=0, moist_streak=0, **_due(p, changed))
     if values.get("place_id") != p["place_id"]:
-        pl = db.one(con, "SELECT name, room FROM places WHERE id=?", values.get("place_id"))
-        log(con, "platz", f"Neuer Platz: {pl['room'] + ' – ' if pl and pl['room'] else ''}"
-                          f"{pl['name'] if pl else 'ohne Platz'}", today(), plant_id=plant_id)
+        changed["moved_on"] = today().isoformat()
+        log(con, "platz", f"Neuer Platz: {place_name(con, values.get('place_id'))}", today(), plant_id=plant_id)
     db.update(con, "plants", plant_id, {**values, **changed})
+
+
+def _due(p, changed):
+    """Next check after the interval changed, counted from the last watering."""
+    if not p["last_watered"]:
+        return {}
+    due = parse(p["last_watered"]) + timedelta(days=interval_now({**p, **changed}))
+    return {"next_check": due.isoformat()}
+
+
+def place_name(con, place_id):
+    pl = db.one(con, "SELECT name, room FROM places WHERE id=?", place_id)
+    return f"{pl['name']}{', ' + pl['room'] if pl['room'] else ''}" if pl else "ohne Platz"
+
+
+def move_plant(con, plant_id, place_id, person=""):
+    """Moves a plant and adapts its intervals to the new spot. Can be undone."""
+    p = plant(con, plant_id)
+    if not db.one(con, "SELECT 1 FROM places WHERE id=?", place_id):
+        raise UserError("Diesen Platz gibt es nicht mehr.")
+    before = {"plant": {**_state(p), "place_id": p["place_id"], "moved_on": p["moved_on"]}}
+    changed = _rescale(con, p, place_id, p["pot_cm"], p["pot_material"])
+    if changed:
+        changed.update(at_limit=0, moist_streak=0, **_due(p, changed))
+    db.update(con, "plants", plant_id, {**changed, "place_id": place_id, "moved_on": today().isoformat()})
+    return log(con, "platz", f"Neuer Platz: {place_name(con, place_id)}", today(), person,
+               plant_id=plant_id, before=before)
+
+
+def update_place(con, place_id, values: dict):
+    """Changes a place. Plants standing there adapt, and keep what was learned in proportion."""
+    here = [p for p in plants(con) if p["place_id"] == place_id]
+    old = {p["id"]: _factor(con, place_id, p["pot_cm"], p["pot_material"]) for p in here}
+    db.update(con, "places", place_id, values)
+    adapted = 0
+    for p in here:
+        ratio = _factor(con, place_id, p["pot_cm"], p["pot_material"]) / old[p["id"]]
+        changed = _scale(p, ratio)
+        if changed:
+            db.update(con, "plants", p["id"], {**changed, "at_limit": 0, "moist_streak": 0, **_due(p, changed)})
+            log(con, "aenderung", "Platz geändert, Giessabstand angepasst", today(), plant_id=p["id"])
+            # Older undo data holds the intervals from before the change.
+            con.execute("UPDATE events SET before=NULL WHERE plant_id=?", (p["id"],))
+            adapted += 1
+    return adapted
 
 
 def change_category(con, plant_id, category_id):
@@ -183,9 +241,9 @@ def change_category(con, plant_id, category_id):
     if not c:
         raise UserError("Diese Kategorie gibt es nicht.")
     factor = _factor(con, p["place_id"], p["pot_cm"], p["pot_material"])
-    s, w = care.scaled(c["water_summer"], factor), care.scaled(c["water_winter"], factor)
-    values = dict(category_id=c["id"], rule=c["rule"], light_min=c["light_min"], light_max=c["light_max"],
-                  min_temp=c["min_temp"], base_summer=s, base_winter=w, water_summer=s, water_winter=w,
+    values = template(c, match_species(p["species"], p["botanical"]))
+    s, w = care.scaled(values["water_summer"], factor), care.scaled(values["water_winter"], factor)
+    values.update(category_id=c["id"], base_summer=s, base_winter=w, water_summer=s, water_winter=w,
                   at_limit=0, moist_streak=0)
     if p["last_watered"]:
         values["next_check"] = (parse(p["last_watered"]) +
@@ -195,7 +253,7 @@ def change_category(con, plant_id, category_id):
     add_category_tasks(con, plant_id, c, parse(p["repotted_on"]))
     # Older undo data belongs to the old category and would restore wrong values.
     con.execute("UPDATE events SET before=NULL WHERE plant_id=?", (plant_id,))
-    log(con, "aenderung", f"Kategorie geändert: {c['name']}", today(), plant_id=plant_id)
+    log(con, "aenderung", f"Startwerte neu gesetzt: {c['name']}", today(), plant_id=plant_id)
 
 
 # ---------- care actions ----------
@@ -367,15 +425,18 @@ def tips_for(p, day=None):
     recent = lambda text, n: bool(parse(text)) and timedelta(0) <= day - parse(text) <= timedelta(days=n)
     facts = {
         "outdoor": bool(p["outdoor"]), "indoor": p["place"] is not None and not p["outdoor"],
-        "heater": bool(p["heater"]), "sunny": p["window"] == "S" and not p["outdoor"] and (p["light"] or 0) >= 4,
+        "heater": bool(p["heater"]), "sunny": not p["outdoor"] and (p["light"] or 0) >= 5,
         "repotted": recent(p["repotted_on"], 14), "new": recent(p["acquired_on"], 14),
         "streak": p["moist_streak"] >= 3, "limit": bool(p["at_limit"]), "nodrain": not p["drainage"]}
     events = ("repotted", "new", "streak", "limit", "nodrain")
+    month = where.current.northern_month(day.month)
     found = []
     for t in TIPS:
         if "cats" in t and p["cat_key"] not in t["cats"] or p["cat_key"] in t.get("no", ()):
             continue
-        if "months" in t and day.month not in t["months"] or "when" in t and not facts[t["when"]]:
+        if "countries" in t and where.current.country not in t["countries"]:
+            continue
+        if "months" in t and (where.current.tropical or month not in t["months"]) or "when" in t and not facts[t["when"]]:
             continue
         found.append((0 if t.get("when") in events else 1 if "months" in t else 2, t["text"]))
     return [text for _, text in sorted(found, key=lambda x: x[0])]
@@ -393,17 +454,198 @@ def tip_of_the_day(all_plants, day=None):
     return {"text": text, "plant": seen[text]}
 
 
+# ---------- light and places ----------
+
+def light_profile(pl):
+    """Light of a place for each month. A light level chosen by hand shifts the whole curve."""
+    months = sun.profile(where.current.lat, pl["window"], pl["distance_cm"], pl["curtain"], pl["outdoor"],
+                         pl["covered"], pl["view"], pl["lamp_hours"])
+    if not pl["light_auto"]:
+        shift = pl["light"] - sun.main_level(months)
+        months = [{**m, "level": min(5, max(1, m["level"] + shift))} for m in months]
+    return months
+
+
+def refresh_light(con):
+    """Estimates all automatic light levels again, for example after the location changed."""
+    for pl in db.rows(con, "SELECT * FROM places WHERE light_auto=1"):
+        db.update(con, "places", pl["id"], {"light": sun.main_level(light_profile(pl))})
+
+
+def _place_fit(needs, pl):
+    return care.fit(needs, light_profile(pl), bool(pl["outdoor"]), pl["min_temp"], bool(pl["heater"]))
+
+
+def places_with_count(con):
+    return [dict(r) for r in db.rows(
+        con, "SELECT l.*, (SELECT count(*) FROM plants p WHERE p.place_id=l.id AND p.archived_on IS NULL) AS used "
+             "FROM places l ORDER BY l.outdoor, l.room, l.name")]
+
+
+def is_full(pl):
+    return pl["capacity"] is not None and pl["used"] >= pl["capacity"]
+
+
 def spot_check(con, p):
     """Problems of the current spot, and better known places when there are any."""
-    if not p["place"]:
+    pl = db.one(con, "SELECT * FROM places WHERE id=?", p["place_id"]) if p["place_id"] else None
+    if not pl:
         return [], []
-    args = lambda pl_light, pl_temp: (pl_light, p["light_min"], p["light_max"], pl_temp, p["min_temp"])
-    issues = care.spot_problems(*args(p["light"], p["place_min_temp"]))
+    cost, issues = _place_fit(p, pl)
     if not issues:
         return [], []
-    better = [dict(r) for r in db.rows(con, "SELECT * FROM places WHERE outdoor=?", p["outdoor"])
-              if not care.spot_problems(*args(r["light"], r["min_temp"]))]
+    better = [r for r in places_with_count(con)
+              if r["outdoor"] == pl["outdoor"] and not is_full(r) and _place_fit(p, r)[0] == 0]
     return issues, better[:3]
+
+
+CATS = {c["key"]: c for c in CATEGORIES}
+OUTSIDE = {"mediterran", "balkon", "winterhart", "kraeuter"}  # may live outside in the growing season
+NOT_INSIDE = {"balkon", "winterhart", "mediterran"}
+
+
+def belongs(cat_key, outdoor):
+    if cat_key is None:
+        return True  # own category: nothing is known, so nothing is ruled out
+    return cat_key in OUTSIDE if outdoor else cat_key not in NOT_INSIDE
+
+
+def rank_places(con, category_id, species="", botanical=""):
+    """All places for a new plant, the best first, each with a short reason."""
+    c = db.one(con, "SELECT * FROM categories WHERE id=?", category_id)
+    if not c:
+        raise UserError("Bitte eine Kategorie wählen.")
+    needs = {**template(c, match_species(species, botanical)), "cat_key": c["key"]}
+    out = []
+    for pl in places_with_count(con):
+        cost, issues = _place_fit(needs, pl)
+        if not belongs(c["key"], pl["outdoor"]):
+            cost, issues = cost + 3, ["Diese Pflanze gehört eher nach " + ("drinnen." if pl["outdoor"] else "draussen.")]
+        elif is_full(pl):
+            cost, issues = cost + 3, ["Hier ist schon alles belegt."]
+        out.append({"id": pl["id"], "name": pl["name"], "room": pl["room"], "outdoor": bool(pl["outdoor"]),
+                    "cost": cost, "good": cost == 0,
+                    "reason": issues[0] if issues else f"Passt gut: {care.LIGHT_LABELS[pl['light']]}."})
+    return sorted(out, key=lambda x: x["cost"])
+
+
+def fits_here(con, pl, ideas=6):
+    """Own plants that would be better off here, and species from the list that suit the place."""
+    everyone = plants(con)
+    places = {r["id"]: r for r in places_with_count(con)}
+    own = []
+    for p in everyone:
+        if p["place_id"] == pl["id"] or not belongs(p["cat_key"], pl["outdoor"]) or _place_fit(p, pl)[0] > 0:
+            continue
+        now_at = places.get(p["place_id"])
+        if not now_at or now_at["outdoor"] == pl["outdoor"] and _place_fit(p, now_at)[0] > 0:
+            own.append(p)
+    have = {p["botanical"].lower() for p in everyone if p["botanical"]}
+    main = sun.main_level(light_profile(pl))
+    found = []
+    for s in SPECIES:
+        if s["botanical"].lower() in have or not belongs(s["category"], pl["outdoor"]):
+            continue
+        needs = {**template(CATS[s["category"]], s), "cat_key": s["category"]}
+        if _place_fit(needs, pl)[0] == 0:
+            off = abs((needs["light_min"] + needs["light_max"]) / 2 - main)
+            # A fixed shuffle per place, so that places do not all show the same plants.
+            mix = zlib.crc32(f"{pl['id']}{s['botanical']}".encode()) % 1000 / 1000
+            found.append((off + mix + (0 if s["name"] in COMMON else 5), s))
+    picked, per_cat = [], {}
+    for _, s in sorted(found, key=lambda x: x[0]):
+        if per_cat.get(s["category"], 0) < 2:
+            per_cat[s["category"]] = per_cat.get(s["category"], 0) + 1
+            picked.append(s)
+    return own, picked[:ideas]
+
+
+REST_AFTER_MOVE = 60  # days
+
+
+def suggestions(con, limit=3):
+    """At most three moves or swaps that clearly help one plant and make none worse."""
+    day = today()
+    places = {pl["id"]: pl for pl in places_with_count(con)}
+    dismissed = {r["key"] for r in db.rows(con, "SELECT key FROM dismissed")}
+    profiles = {}
+
+    def cost(p, pid):
+        if (p["id"], pid) not in profiles:
+            profiles[p["id"], pid] = _place_fit(p, places[pid])[0]
+        return profiles[p["id"], pid]
+
+    def movable(p):
+        rest = parse(p["moved_on"]) or parse(p["acquired_on"])
+        return p["place_id"] in places and p["status"] != "krank" and \
+            not (rest and (day - rest).days < REST_AFTER_MOVE)
+
+    free = [p for p in plants(con) if movable(p)]
+    options = []
+    for p in free:
+        here = cost(p, p["place_id"])
+        if here == 0:
+            continue
+        for pl in places.values():
+            # Without a given number, a place is assumed to have room for one more plant.
+            if pl["id"] != p["place_id"] and pl["outdoor"] == places[p["place_id"]]["outdoor"] \
+                    and not is_full(pl) and here - cost(p, pl["id"]) >= 1:
+                options.append((here - cost(p, pl["id"]), 1, f"{p['id']}-{pl['id']}", p, pl, None))
+        for q in free:
+            if q["place_id"] == p["place_id"] or q["outdoor"] != p["outdoor"]:
+                continue
+            gain_p, gain_q = here - cost(p, q["place_id"]), cost(q, q["place_id"]) - cost(q, p["place_id"])
+            if gain_p >= 1 and gain_q >= 0:
+                if f"{q['id']}-{p['place_id']}" in dismissed:
+                    continue
+                key = f"{p['id']}-{q['place_id']}"
+                options.append((gain_p + gain_q, 0, key, p, places[q["place_id"]], q))
+    out, used_plants, used_places = [], set(), set()
+    for gain, _, key, p, pl, q in sorted(options, key=lambda o: (-o[0], -o[1], o[2])):
+        ids = {p["id"]} | ({q["id"]} if q else set())
+        if key in dismissed or ids & used_plants or pl["id"] in used_places:
+            continue
+        used_plants |= ids
+        used_places.add(pl["id"])
+        out.append({"key": key, "plant": p, "place": pl, "swap": q,
+                    "reason": _place_fit(p, places[p["place_id"]])[1][0]})
+        if len(out) == limit:
+            break
+    return out
+
+
+def set_location(con, town: dict):
+    """New home: seasons, months of care tasks and light follow the place on earth."""
+    old = where.current
+    db.put(con, "town", json.dumps(town))
+    db.put(con, "weather", "")
+    where.load(town)
+    new = where.current
+    if (old.lat < 0) != (new.lat < 0):
+        def shift(text):
+            return ",".join(str(m) for m in sorted((m + 5) % 12 + 1 for m in care.month_list(text)))
+        for c in db.rows(con, "SELECT * FROM categories"):
+            db.update(con, "categories", c["id"], {k: shift(c[k]) for k in ("feed_months", "repot_months", "prune_months")})
+        for t in db.rows(con, "SELECT * FROM tasks WHERE kind IN ('duengen','umtopfen','schneiden')"):
+            db.update(con, "tasks", t["id"], {"months": shift(t["months"])})
+    if old.tropical != new.tropical:
+        for t in db.rows(con, "SELECT t.id, c.feed_months FROM tasks t JOIN plants p ON p.id=t.plant_id "
+                              "JOIN categories c ON c.id=p.category_id WHERE t.kind='duengen'"):
+            db.update(con, "tasks", t["id"], {"months": "" if new.tropical else t["feed_months"]})
+    if (old.lat < 0) != (new.lat < 0) or old.tropical != new.tropical:
+        for t in db.rows(con, "SELECT * FROM tasks WHERE kind IN ('duengen','umtopfen','schneiden')"):
+            due = care.next_in_months(max(parse(t["next_due"]), today()), care.month_list(t["months"]))
+            db.update(con, "tasks", t["id"], {"next_due": due.isoformat()})
+    refresh_light(con)
+
+
+def wakes_on(day=None):
+    """First day after the winter break of seasonal plants."""
+    day = day or today()
+    for n in range(366):
+        if not care.is_dormant(None, day + timedelta(days=n)):
+            return day + timedelta(days=n)
+    return day
 
 
 def ai_question(p, events, day=None):
@@ -417,7 +659,7 @@ def ai_question(p, events, day=None):
              f"- Topf: {f'{p['pot_cm']:g} cm, ' if p['pot_cm'] else ''}{p['pot_material']}, "
              f"{'mit' if p['drainage'] else 'ohne'} Abflussloch",
              f"- Giessen: etwa alle {interval_now(p, day)} Tage, zuletzt {p['last_watered'] or 'unbekannt'}",
-             f"- Umgetopft: {p['repotted_on'] or 'unbekannt'}", f"- Datum heute: {day.isoformat()}, Schweiz"]
+             f"- Umgetopft: {p['repotted_on'] or 'unbekannt'}", f"- Datum heute: {day.isoformat()}, Ort: {where.current.name or 'unbekannt'}"]
     if events:
         lines.append("- Letzte Einträge: " + "; ".join(f"{e['day']} {e['title']}" for e in events[:8]))
     lines += ["", "Meine Frage: ", "",

@@ -1,7 +1,8 @@
 """Care rules. Pure functions only: no database, no network, so they are easy to test."""
-import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
+
+from . import sun, where
 
 LEARN_LONGER = 1.10   # answer "noch feucht"
 LEARN_SHORTER = 0.85  # answer "zu trocken"
@@ -10,20 +11,12 @@ NEW_FEED_PAUSE = 28
 RAIN_MM = 5.0
 HEAT_C = 30.0
 
-WINDOW_LIGHT = {"S": 5, "W": 4, "O": 4, "N": 3, "-": 1}
 LIGHT_LABELS = {1: "dunkel", 2: "halbschattig", 3: "mässig hell", 4: "hell", 5: "volle Sonne"}
 
 
 def winter_weight(day: date) -> float:
-    """0 = summer (Apr-Sep), 1 = winter (Nov-Feb), linear blend in March and October."""
-    if day.month in (11, 12, 1, 2):
-        return 1.0
-    days = calendar.monthrange(day.year, day.month)[1]
-    if day.month == 3:
-        return 1 - (day.day - 1) / days
-    if day.month == 10:
-        return day.day / days
-    return 0.0
+    """0 = summer interval, 1 = winter interval, following the length of the day at home."""
+    return sun.winter_weight(where.current.lat, day)
 
 
 def is_dormant(winter, day: date) -> bool:
@@ -124,29 +117,58 @@ def feed_pause(day: date, status, repotted_on, acquired_on):
     return None
 
 
-def estimate_light(window: str, distance_cm, curtain=False, outdoor=False, covered=False) -> int:
-    if outdoor:
-        return max(1, WINDOW_LIGHT.get(window, 4) - (1 if covered else 0)) if window != "-" else 3
-    light = WINDOW_LIGHT.get(window, 1)
-    d = distance_cm or 0
-    light -= 0 if d <= 50 else 1 if d <= 120 else 2 if d <= 220 else 3
-    if curtain:
-        light -= 1
-    return max(1, light)
+MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+          "November", "Dezember"]
 
 
-def spot_problems(light, light_min, light_max, place_min_temp, plant_min_temp) -> list[str]:
-    out = []
-    if light and light_min and light < light_min:
-        out.append(f"Zu dunkel: Platz ist {LIGHT_LABELS[light]}, "
-                   f"gewünscht ist mindestens {LIGHT_LABELS[light_min]}.")
-    if light and light_max and light > light_max:
-        out.append(f"Zu sonnig: Platz hat {LIGHT_LABELS[light]}, "
-                   f"höchstens {LIGHT_LABELS[light_max]} ist gut.")
-    if place_min_temp is not None and plant_min_temp is not None and place_min_temp < plant_min_temp:
-        out.append(f"Im Winter zu kalt: Platz fällt auf {place_min_temp:g} °C, "
-                   f"die Pflanze verträgt {plant_min_temp:g} °C.")
-    return out
+def month_span(months) -> str:
+    """[11, 12, 1, 2] -> "November bis Februar"."""
+    months = sorted(set(months))
+    if len(months) in (0, 12):
+        return "das ganze Jahr" if months else ""
+    runs = []
+    for m in months:
+        if runs and runs[-1][-1] == m - 1:
+            runs[-1].append(m)
+        else:
+            runs.append([m])
+    if len(runs) > 1 and runs[0][0] == 1 and runs[-1][-1] == 12:
+        runs[0] = runs.pop() + runs[0]
+    return " und ".join(MONTHS[r[0] - 1] + (f" bis {MONTHS[r[-1] - 1]}" if len(r) > 1 else "") for r in runs)
+
+
+def fit(needs: dict, months: list, outdoor=False, place_min_temp=None, heater=False):
+    """Compares a plant with a place. Returns (cost, problems); cost 0 means it fits well.
+
+    needs: light_min, light_max, min_temp, cat_key. months: light profile of the place.
+    """
+    low, high = needs["light_min"] or 1, needs["light_max"] or 5
+    main, cost, out = sun.main_level(months), 0.0, []
+    if main < low:
+        cost += low - main
+        out.append(f"Zu dunkel: Der Platz ist meist {LIGHT_LABELS[main]}, "
+                   f"gewünscht ist mindestens {LIGHT_LABELS[low]}.")
+    elif not outdoor:
+        # Plants cope with one level less in winter, but not with two.
+        dark = [m["month"] for m in months if not m["summer"] and m["level"] < low - 1]
+        if dark:
+            cost += 0.5
+            out.append(f"Zu dunkel von {month_span(dark)}. Eine Pflanzenlampe oder ein hellerer "
+                       "Winterplatz hilft.")
+    if main > high:
+        cost += main - high
+        bright = [m["month"] for m in months if m["level"] > high]
+        out.append(f"Zu sonnig ({month_span(bright)}): höchstens {LIGHT_LABELS[high]} ist gut. "
+                   + ("Halbschatten hilft." if outdoor else "Ein dünner Vorhang oder mehr Abstand hilft."))
+    cold = needs["min_temp"]
+    if not outdoor and place_min_temp is not None and cold is not None and place_min_temp < cold:
+        cost += 2
+        out.append(f"Im Winter zu kalt: Der Platz fällt auf {place_min_temp:g} °C, "
+                   f"die Pflanze verträgt {cold:g} °C.")
+    if heater and needs.get("cat_key") == "feucht":
+        cost += 0.5
+        out.append("Trockene Heizungsluft: Diese Pflanze mag es feucht.")
+    return cost, out
 
 
 def weather_shift(next_check: date, last_watered, day: date, covered: bool,

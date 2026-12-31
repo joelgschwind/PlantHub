@@ -22,7 +22,7 @@ def web():
 
 
 WITHOUT_V3 = ("ALTER TABLE places DROP COLUMN view; ALTER TABLE places DROP COLUMN lamp_hours;"
-              "ALTER TABLE places DROP COLUMN capacity; ALTER TABLE plants DROP COLUMN moved_on; DROP TABLE dismissed;"
+              "ALTER TABLE places DROP COLUMN capacity; ALTER TABLE plants DROP COLUMN moved_on;"
               "ALTER TABLE places DROP COLUMN large_window;")
 
 
@@ -348,21 +348,14 @@ def test_place_page_and_recommendation(web):
     r = web.post("/plaetze", data={"name": "Fenster", "window": "SO", "distance_cm": "60", "outdoor": "0", "curtain": "1"})
     assert r.url.path == "/plaetze/2" and "Ideen zum Kaufen" in r.text and "Südost" in r.text
     new_plant(web, place_id="1")
-    assert "Von euren Pflanzen" in web.get("/plaetze/2").text and "Besser verteilen" in web.get("/plaetze").text
+    assert "Von euren Pflanzen" in web.get("/plaetze/2").text
+    page = web.get("/pflanzen/1").text
+    assert "1 besserer Platz" in page and "Umstellen" in page
     best = web.get(f"/plaetze/empfehlung?category_id={cat_id('tropisch')}&species=Monstera").json()
     assert best[0]["id"] == 2 and best[0]["good"] and not best[1]["good"]
-    r = web.post("/umstellen", data={"plant": "1", "place": "2"}, headers={"referer": "http://testserver/plaetze"})
-    assert "Umstellung eingetragen" in r.text and "Besser verteilen" not in r.text and "Rückgängig" in r.text
+    r = web.post("/umstellen", data={"plant": "1", "place": "2"}, headers={"referer": "http://testserver/pflanzen/1"})
+    assert "Monstera steht jetzt hier: Fenster" in r.text and "besserer Platz" not in r.text and "Rückgängig" in r.text
     assert web.get("/plaetze/99").url.path == "/"
-
-
-def test_dismissed_suggestion_stays_away(web):
-    web.post("/plaetze", data={"name": "Ecke", "window": "N", "distance_cm": "400"})
-    web.post("/plaetze", data={"name": "Fenster", "window": "O", "distance_cm": "30"})
-    new_plant(web, place_id="1")
-    assert "Besser verteilen" in web.get("/plaetze").text
-    web.post("/vorschlag-weg", data={"key": "1-2"})
-    assert "Besser verteilen" not in web.get("/plaetze").text
 
 
 def test_upgrade_from_version_one(web):

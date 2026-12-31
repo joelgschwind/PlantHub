@@ -736,8 +736,7 @@ def places(request: Request, con=CON):
     here = {}
     for p in sv.plants(con):
         here.setdefault(p["place_id"], []).append((p, bool(sv.spot_check(con, p)[0])))
-    return page(request, "places.html", con, nav="more", here=here, places=sv.places_with_count(con),
-                ideas=sv.suggestions(con))
+    return page(request, "places.html", con, nav="more", here=here, places=sv.places_with_count(con))
 
 
 @app.get("/plaetze/neu")
@@ -806,20 +805,9 @@ def save_place(request: Request, name: str = Form(""), room: str = Form(""), lid
 
 
 @app.post("/umstellen")
-def rearrange(request: Request, plant: int = Form(), place: int = Form(), swap: str = Form(""), con=CON):
-    """Enters a suggested move, or the swap of two plants."""
-    who, old = person_of(request), sv.plant(con, plant)["place_id"]
-    entry = sv.move_plant(con, plant, place, who)
-    if swap and old:
-        sv.move_plant(con, whole(swap, "Pflanze"), old, who)
-        entry = None
-    return back(request, "Umstellung eingetragen. Die Giessabstände passen sich an.", undo=entry)
-
-
-@app.post("/vorschlag-weg")
-def dismiss(request: Request, key: str = Form(), con=CON):
-    con.execute("INSERT OR IGNORE INTO dismissed VALUES(?)", (key[:40],))
-    return back(request, "In Ordnung, dieser Vorschlag kommt nicht wieder.")
+def rearrange(request: Request, plant: int = Form(), place: int = Form(), con=CON):
+    entry = sv.move_plant(con, plant, place, person_of(request))
+    return back(request, f"{sv.plant(con, plant)['name']} steht jetzt hier: {sv.place_name(con, place)}.", undo=entry)
 
 
 @app.post("/plaetze/{lid}/loeschen")

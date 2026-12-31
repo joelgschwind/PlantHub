@@ -199,31 +199,30 @@ Change them or switch them off under **Mehr → Runden für alle Pflanzen**.
 
 ## 6. Finding the right place
 
-PlantHub compares what a plant needs with the light at its spot, for every month. If the two don't match, it tells you why and names a better place in your home, if you have one.
+PlantHub compares what a plant needs with the light at its spot, for every month. If the two don't match, it tells you why and shows better places in your home, if you have any.
 
 <table>
 <tr>
-<td align="center"><img src="docs/guide/places.png" width="230" alt="All places with a suggestion at the top"></td>
+<td align="center"><img src="docs/guide/places.png" width="230" alt="All places with their plants"></td>
 <td align="center"><img src="docs/guide/place-page.png" width="230" alt="One place with its light over the year"></td>
 <td align="center"><img src="docs/guide/spot.png" width="230" alt="Warning that a spot is too sunny"></td>
+<td align="center"><img src="docs/guide/better.png" width="230" alt="List of better places"></td>
 </tr>
 <tr>
 <td valign="top"><b>Mehr → Plätze</b> shows who stands where. Orange means the place doesn't quite fit.</td>
 <td valign="top">Tap a place to see its light over the year and what would grow well there.</td>
-<td valign="top">The plant's page explains the reason and suggests a better place.</td>
+<td valign="top">The plant's page explains the reason. Tap it to see better places.</td>
+<td valign="top">All better places, the best first.</td>
 </tr>
 </table>
 
-**Better places (Besser verteilen):** at the top of the list, PlantHub suggests up to three moves or swaps. It only does so when one plant clearly gains and no other plant loses. Sick plants, and plants you moved or bought in the last 60 days, are left in peace.
-
-- Tap **Umgestellt** or **Getauscht** after you have moved the pots. The watering intervals adjust to the new light.
-- Tap **Nicht vorschlagen** if you don't want it. That suggestion never comes back.
+**A plant in the wrong spot:** tap the warning on its page. You see every place in your home that would suit it better, the best first. Tap **Umstellen** once you have moved the pot, and the watering interval adjusts to the new light. **Rückgängig** takes it back.
 
 **What fits here (Passt hierhin):** each place lists your own plants that would do better there, and separately a few ideas to buy.
 
 The light is an estimate from the direction, the distance and the path of the sun. Trees and buildings count only if you enter them. If you know better, set the brightness yourself in the form. Your value counts for the brighter months; for the darker months, PlantHub uses one level less.
 
-Moved a plant without a suggestion? Change its place with the pencil.
+You can also change a plant's place at any time with the pencil.
 
 ## 7. When a plant has a problem
 
@@ -372,7 +371,7 @@ Check that your phone is on the home Wi-Fi. If `planthub.local` doesn't work, us
 | Schneiden, Rückschnitt | Prune |
 | Platz | Place |
 | Ort | Town |
-| Umgestellt, Getauscht | Moved, Swapped |
+| Umstellen | Move |
 | Pflege | Care |
 | Verlauf | History |
 | Steckbrief | Profile |

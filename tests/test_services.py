@@ -282,43 +282,26 @@ def test_best_place_comes_first(con, summer):
     assert sv.rank_places(con, cat(con, "tropisch"))[0]["name"] != "Ost" and south
 
 
-def test_suggested_move_can_be_accepted_and_undone(con, summer):
+def test_warning_lists_all_better_places_and_a_move_can_be_undone(con, summer):
     sv.set_location(con, BASEL)
-    dark, east = window(con, "N", name="Flur", distance_cm=400), window(con, "O", name="Ost")
+    dark = window(con, "N", name="Flur", distance_cm=400)
+    window(con, "N", name="Ecke", distance_cm=500)  # no better
+    east, south = window(con, "O", name="Ost"), window(con, "S", name="Süd")
+    full = window(con, "O", name="Voll", capacity=0)
+    place(con, name="Balkon", outdoor=1, window="O", light_auto=1)
     sv.refresh_light(con)
     pid = add(con, place_id=dark)
-    s, = sv.suggestions(con)
-    assert (s["plant"]["id"], s["place"]["id"], s["swap"]) == (pid, east, None) and "dunkel" in s["reason"]
+    issues, better = sv.spot_check(con, sv.plant(con, pid))
+    assert "dunkel" in issues[0]
+    assert [b["id"] for b in better] == [east, south, full]
+    assert not better[0]["reason"] and "sonnig" in better[1]["reason"] and better[2]["full"]
     before = sv.plant(con, pid)
     e = sv.move_plant(con, pid, east)
     moved = sv.plant(con, pid)
     assert moved["place_id"] == east and moved["water_summer"] < before["water_summer"]
-    assert sv.suggestions(con) == []
+    assert sv.spot_check(con, moved) == ([], [])
     sv.undo(con, e)
     assert sv.plant(con, pid) == before
-
-
-def test_suggestions_leave_plants_in_peace(con, summer):
-    sv.set_location(con, BASEL)
-    dark, east = window(con, "N", name="Flur", distance_cm=400), window(con, "O", name="Ost")
-    pid = add(con, place_id=dark)
-    db.update(con, "plants", pid, {"moved_on": "2026-05-20"})
-    assert sv.suggestions(con) == []
-    db.update(con, "plants", pid, {"moved_on": None, "status": "krank"})
-    assert sv.suggestions(con) == []
-    db.update(con, "plants", pid, {"status": "gesund"})
-    db.update(con, "places", east, {"capacity": 1})
-    assert sv.suggestions(con)
-    con.execute("INSERT INTO dismissed VALUES(?)", (sv.suggestions(con)[0]["key"],))
-    assert sv.suggestions(con) == []
-
-
-def test_swap_when_both_win(con, summer):
-    sv.set_location(con, BASEL)
-    south, north = window(con, "S", capacity=1), window(con, "N", capacity=1)
-    calathea, cactus = add(con, "feucht", name="Calathea", place_id=south), add(con, "kaktus", name="Kaktus", place_id=north)
-    s, = sv.suggestions(con)
-    assert s["swap"] and {s["plant"]["id"], s["swap"]["id"]} == {calathea, cactus}
 
 
 def test_ideas_fit_the_place_and_are_varied(con, summer):

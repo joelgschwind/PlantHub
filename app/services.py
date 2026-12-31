@@ -184,7 +184,6 @@ def update_plant(con, plant_id, values: dict, summer=None, winter=None):
     if changed:
         changed.update(at_limit=0, moist_streak=0, **_due(p, changed))
     if values.get("place_id") != p["place_id"]:
-        changed["moved_on"] = today().isoformat()
         log(con, "platz", f"Neuer Platz: {place_name(con, values.get('place_id'))}", today(), plant_id=plant_id)
     db.update(con, "plants", plant_id, {**values, **changed})
 
@@ -207,11 +206,11 @@ def move_plant(con, plant_id, place_id, person=""):
     p = plant(con, plant_id)
     if not db.one(con, "SELECT 1 FROM places WHERE id=?", place_id):
         raise UserError("Diesen Platz gibt es nicht mehr.")
-    before = {"plant": {**_state(p), "place_id": p["place_id"], "moved_on": p["moved_on"]}}
+    before = {"plant": {**_state(p), "place_id": p["place_id"]}}
     changed = _rescale(con, p, place_id, p["pot_cm"], p["pot_material"])
     if changed:
         changed.update(at_limit=0, moist_streak=0, **_due(p, changed))
-    db.update(con, "plants", plant_id, {**changed, "place_id": place_id, "moved_on": today().isoformat()})
+    db.update(con, "plants", plant_id, {**changed, "place_id": place_id})
     return log(con, "platz", f"Neuer Platz: {place_name(con, place_id)}", today(), person,
                plant_id=plant_id, before=before)
 
@@ -490,16 +489,19 @@ def is_full(pl):
 
 
 def spot_check(con, p):
-    """Problems of the current spot, and better known places when there are any."""
+    """Problems of the current spot, and all known places that suit the plant better, the best first."""
     pl = db.one(con, "SELECT * FROM places WHERE id=?", p["place_id"]) if p["place_id"] else None
     if not pl:
         return [], []
     cost, issues = _place_fit(p, pl)
     if not issues:
         return [], []
-    better = [r for r in places_with_count(con)
-              if r["outdoor"] == pl["outdoor"] and not is_full(r) and _place_fit(p, r)[0] == 0]
-    return issues, better[:3]
+    better = []
+    for r in places_with_count(con):
+        new_cost, new_issues = _place_fit(p, r)
+        if r["outdoor"] == pl["outdoor"] and new_cost < cost:
+            better.append({**r, "cost": new_cost, "full": is_full(r), "reason": new_issues[0] if new_issues else ""})
+    return issues, sorted(better, key=lambda r: (r["full"], r["cost"]))
 
 
 CATS = {c["key"]: c for c in CATEGORIES}
@@ -561,60 +563,6 @@ def fits_here(con, pl, ideas=6):
             per_cat[s["category"]] = per_cat.get(s["category"], 0) + 1
             picked.append(s)
     return own, picked[:ideas]
-
-
-REST_AFTER_MOVE = 60  # days
-
-
-def suggestions(con, limit=3):
-    """At most three moves or swaps that clearly help one plant and make none worse."""
-    day = today()
-    places = {pl["id"]: pl for pl in places_with_count(con)}
-    dismissed = {r["key"] for r in db.rows(con, "SELECT key FROM dismissed")}
-    profiles = {}
-
-    def cost(p, pid):
-        if (p["id"], pid) not in profiles:
-            profiles[p["id"], pid] = _place_fit(p, places[pid])[0]
-        return profiles[p["id"], pid]
-
-    def movable(p):
-        rest = parse(p["moved_on"]) or parse(p["acquired_on"])
-        return p["place_id"] in places and p["status"] != "krank" and \
-            not (rest and (day - rest).days < REST_AFTER_MOVE)
-
-    free = [p for p in plants(con) if movable(p)]
-    options = []
-    for p in free:
-        here = cost(p, p["place_id"])
-        if here == 0:
-            continue
-        for pl in places.values():
-            # Without a given number, a place is assumed to have room for one more plant.
-            if pl["id"] != p["place_id"] and pl["outdoor"] == places[p["place_id"]]["outdoor"] \
-                    and not is_full(pl) and here - cost(p, pl["id"]) >= 1:
-                options.append((here - cost(p, pl["id"]), 1, f"{p['id']}-{pl['id']}", p, pl, None))
-        for q in free:
-            if q["place_id"] == p["place_id"] or q["outdoor"] != p["outdoor"]:
-                continue
-            gain_p, gain_q = here - cost(p, q["place_id"]), cost(q, q["place_id"]) - cost(q, p["place_id"])
-            if gain_p >= 1 and gain_q >= 0:
-                if f"{q['id']}-{p['place_id']}" in dismissed:
-                    continue
-                key = f"{p['id']}-{q['place_id']}"
-                options.append((gain_p + gain_q, 0, key, p, places[q["place_id"]], q))
-    out, used_plants, used_places = [], set(), set()
-    for gain, _, key, p, pl, q in sorted(options, key=lambda o: (-o[0], -o[1], o[2])):
-        ids = {p["id"]} | ({q["id"]} if q else set())
-        if key in dismissed or ids & used_plants or pl["id"] in used_places:
-            continue
-        used_plants |= ids
-        used_places.add(pl["id"])
-        out.append({"key": key, "plant": p, "place": pl, "swap": q,
-                    "reason": _place_fit(p, places[p["place_id"]])[1][0]})
-        if len(out) == limit:
-            break
-    return out
 
 
 def set_location(con, town: dict):

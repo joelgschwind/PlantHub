@@ -80,6 +80,8 @@ ALTER TABLE plants ADD COLUMN moved_on TEXT;
 CREATE TABLE dismissed (key TEXT PRIMARY KEY);
 """, """
 ALTER TABLE places ADD COLUMN large_window INTEGER DEFAULT 0;
+""", """
+DROP TABLE dismissed;
 """]
 
 

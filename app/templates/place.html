@@ -11,7 +11,7 @@
 </div><div>
 <section><h2>Passt hierhin</h2>
 {% if full %}<p class="note">Der Platz ist voll. Das würde passen, wenn etwas frei wird.</p>{% endif %}
-{% if own %}<h3>Von euren Pflanzen</h3><div class="rows">{% for p in own %}<div class="row">{{ m.thumb(p) }}<a class="rt" href="/pflanzen/{{ p.id }}"><b>{{ p.name }}</b><small>{{ 'Jetzt: ' ~ m.place_of(p) if p.place else 'Noch ohne Platz' }}</small></a>{% if not full %}{{ m.post('/umstellen', 'Umgestellt', 'soft small', {'plant': p.id, 'place': pl.id}) }}{% endif %}</div>{% endfor %}</div>{% endif %}
+{% if own %}<h3>Von euren Pflanzen</h3><div class="rows">{% for p in own %}<div class="row">{{ m.thumb(p) }}<a class="rt" href="/pflanzen/{{ p.id }}"><b>{{ p.name }}</b><small>{{ 'Jetzt: ' ~ m.place_of(p) if p.place else 'Noch ohne Platz' }}</small></a>{% if not full %}{{ m.post('/umstellen', 'Umstellen', 'soft small', {'plant': p.id, 'place': pl.id}) }}{% endif %}</div>{% endfor %}</div>{% endif %}
 {% if ideas %}<h3>Ideen zum Kaufen</h3><div class="rows">{% for s in ideas %}<div class="row"><span class="thumb">{{ m.art(s.category) }}</span><span class="rt"><b>{{ s.name }}</b><small>{{ s.botanical }}, {{ cats[s.category].name }}</small></span></div>{% endfor %}</div>{% elif not own %}<p class="empty">{% if pl.light == 1 %}Für diesen Platz ist es zu dunkel. Mit einer Pflanzenlampe wird er brauchbar.{% else %}Aus der Liste passt hier nichts richtig gut.{% endif %}</p>{% endif %}
 </section></div></div>
 {% endblock %}

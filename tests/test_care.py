@@ -130,6 +130,17 @@ def test_large_window_brings_light_deep_into_the_room():
     assert all(a["amount"] <= b["amount"] for a, b in zip(ordinary, large))
 
 
+def test_months_do_not_jump_up_and_down():
+    from itertools import product
+    kommode = sun.profile(47.52, "W", 300, covered=True, large=True)
+    assert [m["level"] for m in kommode] == [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1]
+    for w, d, large, covered, view in product(sun.DIRECTIONS, range(0, 501, 50), (0, 1), (0, 1), (0, 1, 2)):
+        levels = [m["level"] for m in sun.profile(BASEL, w, d, covered=covered, view=view, large=large)]
+        turns = [b - a for a, b in zip(levels, levels[1:] + levels[:1]) if a != b]
+        flips = sum((a > 0) != (b > 0) for a, b in zip(turns, turns[1:] + turns[:1]))
+        assert flips <= 4, (w, d, large, covered, view, levels)  # at most a high in summer and one in winter
+
+
 def test_seasons_are_named_by_month():
     def load(lat):
         where.load({"name": "X", "lat": lat, "lon": 0})

@@ -17,6 +17,7 @@ PLANT_TOP = 0.8  # metres
 ORDINARY, LARGE = (2.2, 1.0, 1.0), (2.4, 2.5, 2.0)
 VIEW = {0: (1.0, 0), 1: (0.7, 15), 2: (0.4, 35)}  # view: (share of sky left, sun hidden below this height)
 LAMP_PER_HOUR = 0.36   # an ordinary plant lamp, about 100 µmol per m² and second
+MARGIN = 0.15          # the estimate is not more exact than this
 INDOOR_LEVELS = (0.7, 2.0, 4.2, 9.0)
 OUTDOOR_LEVELS = (3.0, 7.0, 12.0, 19.0)
 
@@ -66,7 +67,7 @@ def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp, larg
     facing = DIRECTIONS.get(window)
     total = _open_sky(lat, n)
     direct_all, direct, floor, sun = 0.0, 0.0, 0.0, 0.0
-    step = 0.25
+    step = 1 / 12  # hours; coarser steps make the months uneven
     for k in range(int(24 / step)):
         height, compass = position(lat, n, k * step)
         if height <= 3:
@@ -118,7 +119,13 @@ def profile(lat, window, distance_cm=0, curtain=False, outdoor=False, covered=Fa
         amount, sun = _month(round(lat, 1), day.timetuple().tm_yday, window, distance_cm or 0, bool(curtain),
                              bool(outdoor), bool(covered), view or 0, lamp or 0.0, bool(large))
         out.append({"month": m, "level": light_level(amount, outdoor), "sun": round(sun * 2) / 2,
-                    "summer": winter_weight(lat, day) < 0.5, "amount": round(amount, 1)})
+                    "summer": winter_weight(lat, day) < 0.5, "amount": amount})
+    # A month just across the border between two levels joins the main level. Otherwise tiny
+    # differences would make the months jump up and down.
+    main = main_level(out)
+    for m in out:
+        if main in (light_level(m["amount"] * (1 + MARGIN), outdoor), light_level(m["amount"] * (1 - MARGIN), outdoor)):
+            m["level"] = main
     return out
 
 

@@ -333,6 +333,9 @@ It is probably outside the feeding months, or the plant is new, sick or freshly 
 **Can I set different intervals for each month?**
 No, and you don't need to. The summer and winter values blend with the length of the day, and your answers correct the rest.
 
+**A place far from a south window gets sun in winter but none in summer. Is that right?**
+Yes. The winter sun is low and shines deep into the room. The summer sun is high and only reaches the floor near the window. The day is still much brighter in summer right at the window.
+
 **I had plants before version 2. Do they get the new species values?**
 Not by themselves, because their intervals are already learned. If you want them, tap the pencil and use **Startwerte neu laden**.
 

@@ -13,6 +13,7 @@ WINTER_DAY, SUMMER_DAY = 10.25, 12.0  # hours of daylight: full winter below, fu
 GLASS = 0.7
 SKY_SHARE = 0.55       # part of the light that comes from the whole sky instead of straight from the sun
 WINDOW_TOP, PLANT_TOP = 2.2, 0.8  # metres
+HALF_WINDOW = 1.0      # half the width of an ordinary window plus some leaves, metres
 VIEW = {0: (1.0, 0), 1: (0.7, 15), 2: (0.4, 35)}  # view: (share of sky left, sun hidden below this height)
 LAMP_PER_HOUR = 0.36   # an ordinary plant lamp, about 100 µmol per m² and second
 INDOOR_LEVELS = (0.7, 2.0, 4.2, 9.0)
@@ -84,6 +85,9 @@ def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp):
         hit = strength * max(s, 0.8 * cos(radians(height)) * cos(side))
         floor += hit  # comes through the window and brightens the room, even if it misses the plant
         if not outdoor and (WINDOW_TOP - PLANT_TOP) / tan(radians(height)) * cos(side) < distance / 100:
+            continue
+        # The patch of sun is only as wide as the window and wanders past a plant further inside.
+        if not outdoor and distance / 100 * abs(tan(side)) > HALF_WINDOW:
             continue
         sun += step
         # Leaves face partly up and partly towards the window.

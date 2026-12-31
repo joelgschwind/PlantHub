@@ -118,6 +118,12 @@ def test_light_follows_the_place_on_earth():
         assert len(sun.profile(lat, "S", 20)) == 12 and 0 <= sun.day_length(lat, JUL) <= 24
 
 
+def test_low_winter_sun_reaches_deep_into_the_room_but_not_for_long():
+    deep = sun.profile(BASEL, "S", 400)
+    assert deep[5]["sun"] == 0 and 0 < deep[11]["sun"] <= 2 and deep[11]["level"] <= 2
+    assert sun.profile(BASEL, "S", 20)[11]["sun"] >= 6  # right at the window nothing is lost
+
+
 def test_day_length_is_right():
     assert sun.day_length(BASEL, date(2026, 6, 21)) == pytest.approx(16.0, abs=0.15)
     assert sun.day_length(BASEL, date(2026, 12, 21)) == pytest.approx(8.4, abs=0.15)

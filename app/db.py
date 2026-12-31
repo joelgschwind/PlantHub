@@ -124,7 +124,7 @@ def init():
         put(con, "remind_at", "08:30")
         put(con, "base_url", "http://planthub.local:8080")
     where.load(get_json(con, "town"))
-    if 0 < version < 3 and where.current.name:
+    if where.current.name:  # the estimate may have improved with an update
         services.refresh_light(con)
     con.commit()
     con.close()

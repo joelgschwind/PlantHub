@@ -369,16 +369,13 @@ Check that your phone is on the home Wi-Fi. If `planthub.local` doesn't work, us
 | Schneiden, Rückschnitt | Prune |
 | Platz | Place |
 | Ort | Town |
-| Umgestellt | Moved |
-| Getauscht | Swapped |
+| Umgestellt, Getauscht | Moved, Swapped |
 | Pflege | Care |
 | Verlauf | History |
 | Steckbrief | Profile |
 | Gelöst | Solved |
 | Ferien | Holidays |
-| Personen | People |
 | Hinzufügen | Add |
-| Passwort | Password |
 | Erinnerungen | Reminders |
 | Speichern | Save |
 

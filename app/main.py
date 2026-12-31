@@ -28,7 +28,6 @@ DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "S
 MATERIALS = {"kunststoff": "Kunststoff", "keramik": "Glasierte Keramik", "ton": "Unglasierter Ton", "sonstiges": "Sonstiges"}
 WINDOWS = {"N": "Nord", "NO": "Nordost", "O": "Ost", "SO": "Südost", "S": "Süd", "SW": "Südwest", "W": "West",
            "NW": "Nordwest", "-": "ohne"}
-VIEWS = {0: "Frei", 1: "Teilweise verdeckt", 2: "Stark verdeckt"}
 READINGS = {"bodenfeuchte": "%", "temperatur": "°C", "luftfeuchte": "%", "licht": "lx"}
 
 
@@ -102,7 +101,7 @@ def f_months(text):
 templates.env.filters.update(day=f_day, rel=f_rel, num=f_num, months=f_months,
                              upfirst=lambda t: t[:1].upper() + t[1:],
                              weekday=lambda d: DAYS[as_date(d).weekday()])
-templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, VIEWS=VIEWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS, MONTH_NAMES=MONTH_NAMES, season=care.season,
+templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS, MONTH_NAMES=MONTH_NAMES, season=care.season,
                              READINGS=READINGS, today=today, interval_now=sv.interval_now,
                              soil_test=soil_test, level=level, DAYS=DAYS,
                              version=int((HERE / "static/style.css").stat().st_mtime))
@@ -499,7 +498,7 @@ async def save_plant(request: Request, pid: int, con=CON):
         drainage=0 if text("no_drainage") else 1, substrate=text("substrate"), rule=text("rule") or "Erde prüfen",
         amount=text("amount"), water_method=text("water_method"),
         product_id=whole(text("product_id"), "Dünger"),
-        light_min=whole(text("light_min"), "Licht", 1, 5), light_max=whole(text("light_max"), "Licht", 1, 5),
+        light_min=whole(text("light_min"), "Licht", 1, 4), light_max=whole(text("light_max"), "Licht", 1, 4),
         min_temp=number(text("min_temp"), "Mindesttemperatur", -40, 30),
         toxic=text("toxic") if text("toxic") in ("giftig", "ungiftig") else "", tags=text("tags")[:200],
         status=text("status") if text("status") in ("gesund", "krank") else "gesund",
@@ -736,12 +735,12 @@ def places(request: Request, con=CON):
     here = {}
     for p in sv.plants(con):
         here.setdefault(p["place_id"], []).append((p, bool(sv.spot_check(con, p)[0])))
-    return page(request, "places.html", con, nav="more", here=here, places=sv.places_with_count(con))
+    return page(request, "places.html", con, nav="more", here=here, places=db.rows(con, "SELECT * FROM places ORDER BY outdoor, room, name"))
 
 
 @app.get("/plaetze/neu")
 def new_place(request: Request, con=CON):
-    return page(request, "place_form.html", con, nav="more", pl=None)
+    return page(request, "place_form.html", con, nav="more", pl=None, months=None)
 
 
 @app.get("/plaetze/empfehlung")
@@ -756,44 +755,57 @@ def place_or_error(con, lid):
     return dict(pl)
 
 
+@app.get("/plaetze/licht")
+def preview_light(outdoor: str = "", window: str = "-", large_window: str = "", distance_cm: str = "",
+                  curtain: str = "", covered: str = ""):
+    """The suggested light for the place form, while it is being filled in."""
+    pl = place_values(outdoor, window, large_window, distance_cm, curtain, covered)
+    return [m["level"] for m in sv.light_profile({**pl, "light_auto": 1})]
+
+
 @app.get("/plaetze/{lid}")
 def place_page(request: Request, lid: int, con=CON):
     pl = place_or_error(con, lid)
     months = sv.light_profile(pl)
     own, ideas = sv.fits_here(con, pl)
     here = [(p, bool(sv.spot_check(con, p)[0])) for p in sv.plants(con) if p["place_id"] == lid]
-    sunny = [x["month"] for x in months if x["sun"] >= 0.5]
-    deep = not pl["outdoor"] and sunny and not any(x["summer"] and x["sun"] >= 0.5 for x in months)
-    return page(request, "place.html", con, nav="more", pl=pl, months=months, here=here, own=own, ideas=ideas,
-                sunny=care.month_span(sunny), deep=deep, full=pl["capacity"] is not None and len(here) >= pl["capacity"],
-                town=where.current.name, cats=sv.CATS)
+    return page(request, "place.html", con, nav="more", pl=pl, months=months, summary=care.light_text(months),
+                here=here, own=own, ideas=ideas, town=where.current.name, cats=sv.CATS)
 
 
 @app.get("/plaetze/{lid}/bearbeiten")
 def edit_place(request: Request, lid: int, con=CON):
-    return page(request, "place_form.html", con, nav="more", pl=place_or_error(con, lid))
+    pl = place_or_error(con, lid)
+    return page(request, "place_form.html", con, nav="more", pl=pl, months=sv.light_profile(pl))
+
+
+def place_values(outdoor, window, large_window, distance_cm, curtain, covered) -> dict:
+    """The part of a place that decides its light."""
+    out = outdoor == "1"
+    window = window if window in WINDOWS else "-"
+    return dict(outdoor=int(out), window=window, covered=int(out and bool(covered)),
+                large_window=int(not out and window != "-" and large_window == "1"),
+                distance_cm=None if out else whole(distance_cm, "Abstand", 0, 2000),
+                curtain=int(not out and bool(curtain)))
 
 
 @app.post("/plaetze")
 def save_place(request: Request, name: str = Form(""), room: str = Form(""), lid: str = Form(""),
                outdoor: str = Form(""), covered: str = Form(""), window: str = Form("-"),
-               distance_cm: str = Form(""), curtain: str = Form(""), light: str = Form(""),
-               heater: str = Form(""), min_temp: str = Form(""), note: str = Form(""), view: str = Form("0"),
-               lamp_hours: str = Form(""), capacity: str = Form(""), large_window: str = Form(""), con=CON):
+               large_window: str = Form(""), distance_cm: str = Form(""), curtain: str = Form(""),
+               months: str = Form(""), heater: str = Form(""), min_temp: str = Form(""), note: str = Form(""),
+               con=CON):
     if not name.strip():
         raise sv.UserError("Bitte einen Namen für den Platz eingeben.")
-    out, manual = outdoor == "1", whole(light, "Licht", 1, 5)
-    values = dict(name=name.strip()[:60], room=room.strip()[:60], outdoor=int(out), covered=int(bool(covered)),
-                  window=window if window in WINDOWS else "-",
-                  distance_cm=None if out else whole(distance_cm, "Abstand", 0, 2000),
-                  curtain=int(not out and bool(curtain)), heater=int(not out and bool(heater)),
-                  min_temp=None if out else number(min_temp, "Temperatur", -40, 30), note=note.strip(),
-                  view=whole(view, "Sicht", 0, 2) or 0, capacity=whole(capacity, "Anzahl Töpfe", 1, 500),
-                  lamp_hours=0 if out else number(lamp_hours, "Pflanzenlampe", 0, 24) or 0,
-                  large_window=int(not out and window in WINDOWS and window != "-" and large_window == "1"),
-                  light=manual or 1, light_auto=int(manual is None))
-    if manual is None:
-        values["light"] = sun.main_level(sv.light_profile(values))
+    out = outdoor == "1"
+    by_hand = bool(re.fullmatch(r"[1-4](,[1-4]){11}", months))
+    values = dict(name=name.strip()[:60], room=room.strip()[:60], note=note.strip(),
+                  **place_values(outdoor, window, large_window, distance_cm, curtain, covered),
+                  heater=int(not out and bool(heater)),
+                  min_temp=None if out else number(min_temp, "Temperatur", -40, 30),
+                  months=months if by_hand else "", light_auto=int(not by_hand))
+    profile = sv.light_profile(values | {"light": 1})
+    values["light"] = sun.main_level(profile)
     adapted = 0
     if lid:
         pid = place_or_error(con, whole(lid, "Platz"))["id"]
@@ -801,7 +813,7 @@ def save_place(request: Request, name: str = Form(""), room: str = Form(""), lid
     else:
         pid = db.insert(con, "places", values)
     extra = f" Giessabstand bei {adapted} {'Pflanze' if adapted == 1 else 'Pflanzen'} angepasst." if adapted else ""
-    return back(request, f"Platz gespeichert. Licht: {care.LIGHT_LABELS[values['light']]}.{extra}", f"/plaetze/{pid}")
+    return back(request, f"Platz gespeichert: {care.light_text(profile)}.{extra}", f"/plaetze/{pid}")
 
 
 @app.post("/umstellen")
@@ -843,7 +855,7 @@ async def save_category(request: Request, cid: int, con=CON):
         raise sv.UserError("Name, Giessregel und der erste Giessabstand sind nötig.")
     values = dict(name=text("name")[:60], icon=text("icon")[:4] or "🌱", examples=text("examples"), rule=text("rule"),
                   water_summer=summer, water_winter=number(text("water_winter"), "Giessabstand", 1, 365),
-                  light_min=whole(text("light_min"), "Licht", 1, 5), light_max=whole(text("light_max"), "Licht", 1, 5),
+                  light_min=whole(text("light_min"), "Licht", 1, 4), light_max=whole(text("light_max"), "Licht", 1, 4),
                   min_temp=number(text("min_temp"), "Temperatur", -40, 30), feed_text=text("feed_text"),
                   feed_days=whole(text("feed_days"), "Düngen", 1, 730), feed_months=months_field(f.getlist("feed_months")),
                   repot_days=whole(text("repot_days"), "Umtopfen", 30, 3650),

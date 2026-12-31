@@ -172,12 +172,61 @@ function setupSteps(form) {
   show(0);
 }
 
+const LIGHT = ["", "schattig", "halbschattig", "hell", "sonnig"];
+
+const DECIDES = ["outdoor", "window", "large_window", "distance_cm", "curtain", "covered"];
+
 function setupPlace() {
   const form = $("#placeform");
   if (!form) return;
-  const run = () => { form.dataset.outside = form.elements.outdoor.value; form.dataset.window = form.elements.window.value; };
-  form.addEventListener("change", run);
+  const field = form.elements.months, cells = [...form.querySelectorAll(".band button")];
+  let turn = 0, waiting = null;
+  const level = (cell) => Number(cell.dataset.level);
+  const outside = () => form.elements.outdoor.value === "1";
+  const paint = (levels) => {
+    cells.forEach((cell, i) => {
+      cell.dataset.level = levels[i];
+      cell.className = "l" + levels[i];
+      cell.setAttribute("aria-label", `${cell.dataset.name}: ${LIGHT[levels[i]]}, ändern`);
+    });
+    $("#lightauto").hidden = !field.value;
+    $("#lighttext").textContent = field.value ? "Licht, von dir angepasst" : "Licht, geschätzt";
+  };
+  const byHand = (levels) => { turn++; field.value = levels.join(","); paint(levels); };
+  const suggest = async () => {
+    const now = ++turn, data = new FormData(form), query = new URLSearchParams();
+    if (field.value || !form.elements.window.value) return;
+    DECIDES.forEach((k) => query.set(k, data.get(k) || ""));
+    try {
+      const answer = await fetch("/plaetze/licht?" + query);
+      if (answer.ok) { const levels = await answer.json(); if (now === turn) paint(levels); }
+    } catch { /* the estimate is made again when saving */ }
+  };
+  const run = () => {
+    form.dataset.outside = form.elements.outdoor.value;
+    form.dataset.window = form.elements.window.value;
+    $("#licht").hidden = !form.elements.window.value;
+  };
+  form.addEventListener("change", (e) => {
+    run();
+    // "Hell" exists only in rooms.
+    if (e.target.name === "outdoor" && outside() && field.value) byHand(cells.map((c) => level(c) === 3 ? 2 : level(c)));
+    if (DECIDES.includes(e.target.name)) waiting = suggest();
+  });
+  form.addEventListener("click", async (e) => {
+    const cell = e.target.closest(".band button"), all = e.target.closest("[data-all]");
+    if (cell) await waiting;  // leaving the distance field may just have started a new estimate
+    if (cell) byHand(cells.map((c) => {
+      if (c !== cell) return level(c);
+      const next = level(c) % 4 + 1;
+      return next === 3 && outside() ? 4 : next;
+    }));
+    if (all) byHand(cells.map(() => all.dataset.all));
+    if (e.target.closest("#lightauto")) { field.value = ""; paint(cells.map(level)); waiting = suggest(); }
+  });
   run();
+  paint(cells.map(level));
+  suggest();
 }
 
 function setupNew() {

@@ -82,6 +82,18 @@ CREATE TABLE dismissed (key TEXT PRIMARY KEY);
 ALTER TABLE places ADD COLUMN large_window INTEGER DEFAULT 0;
 """, """
 DROP TABLE dismissed;
+""", """
+-- Light in four levels as on plant labels (before: five), and optionally set by hand for each month.
+UPDATE plants SET light_min=CASE light_min WHEN 3 THEN 2 WHEN 4 THEN 3 WHEN 5 THEN 4 ELSE light_min END,
+  light_max=CASE light_max WHEN 3 THEN 2 WHEN 4 THEN 3 WHEN 5 THEN 4 ELSE light_max END;
+UPDATE categories SET light_min=CASE light_min WHEN 3 THEN 2 WHEN 4 THEN 3 WHEN 5 THEN 4 ELSE light_min END,
+  light_max=CASE light_max WHEN 3 THEN 2 WHEN 4 THEN 3 WHEN 5 THEN 4 ELSE light_max END;
+UPDATE places SET light=CASE light WHEN 3 THEN 2 WHEN 4 THEN 3 WHEN 5 THEN 4 ELSE light END;
+UPDATE places SET covered=0 WHERE outdoor=0;
+ALTER TABLE places ADD COLUMN months TEXT DEFAULT '';
+ALTER TABLE places DROP COLUMN view;
+ALTER TABLE places DROP COLUMN lamp_hours;
+ALTER TABLE places DROP COLUMN capacity;
 """]
 
 

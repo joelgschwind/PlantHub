@@ -22,7 +22,7 @@ def add(con, key="tropisch", **kw):
 
 
 def place(con, **kw):
-    return db.insert(con, "places", {"name": "P", "room": "R", "light": 3, **kw})
+    return db.insert(con, "places", {"name": "P", "room": "R", "light": 2, **kw})
 
 
 def test_new_plant_gets_category_values(con, summer):
@@ -108,7 +108,7 @@ def test_repotting_resets_learning(con, summer):
 
 
 def test_moving_keeps_learning_and_scales(con, summer):
-    bright, dark = place(con, light=4), place(con, light=1)
+    bright, dark = place(con, light=3), place(con, light=1)
     pid = add(con, place_id=bright)
     p = sv.plant(con, pid)
     keep = {k: p[k] for k in ("name", "pot_cm", "pot_material")}
@@ -168,7 +168,7 @@ def test_frost_alert_is_not_repeated_daily(con, summer):
 
 
 def test_spot_check_suggests_better_place(con, summer):
-    dark, good = place(con, name="Ecke", light=1), place(con, name="Ost", light=4, light_auto=0)
+    dark, good = place(con, name="Ecke", light=1), place(con, name="Ost", light=3, light_auto=0)
     issues, better = sv.spot_check(con, sv.plant(con, add(con, place_id=dark)))
     assert issues and [b["id"] for b in better] == [good]
 
@@ -198,7 +198,7 @@ SYDNEY = {"name": "Sydney", "lat": -33.87, "lon": 151.21, "tz": "Australia/Sydne
 
 
 def window(con, direction, **kw):
-    return place(con, **{"window": direction, "distance_cm": 20, "light_auto": 1, "light": 4, **kw})
+    return place(con, **{"window": direction, "distance_cm": 20, "light_auto": 1, "light": 3, **kw})
 
 
 def test_species_list_is_sound():
@@ -208,7 +208,7 @@ def test_species_list_is_sound():
     assert len({s["name"].lower() for s in SPECIES}) == len(SPECIES)
     for s in SPECIES:
         v = sv.template(cats[s["category"]], s)
-        assert 1 <= (v["light_min"] or 1) <= (v["light_max"] or 5) <= 5, s["name"]
+        assert 1 <= (v["light_min"] or 1) <= (v["light_max"] or 4) <= 4, s["name"]
         assert v["water_summer"] >= 1 and v["rule"], s["name"]
         assert v["water_winter"] is None or v["water_winter"] >= 1, s["name"]
     assert COMMON <= {s["name"] for s in SPECIES}
@@ -221,7 +221,7 @@ def test_species_list_is_sound():
 
 def test_species_values_win_over_the_category(con, summer):
     p = sv.plant(con, add(con, "baum", species="Balsamapfel", botanical="Clusia rosea"))
-    assert (p["min_temp"], p["light_max"]) == (18, 5)
+    assert (p["min_temp"], p["light_max"]) == (18, 4)
     other = sv.plant(con, add(con, "kaktus", species="Balsamapfel", botanical="Clusia rosea"))
     assert other["min_temp"] != 18  # the chosen category counts
 
@@ -234,7 +234,7 @@ def test_moving_to_the_south_shifts_the_year(con, summer):
     sv.set_location(con, SYDNEY)
     shifted = db.one(con, "SELECT months FROM tasks WHERE plant_id=? AND kind='duengen'", pid)["months"]
     assert "12" in shifted.split(",") and "6" not in shifted.split(",")
-    assert db.one(con, "SELECT light FROM places WHERE id=?", pl)["light"] >= 4  # north is the sunny side
+    assert db.one(con, "SELECT light FROM places WHERE id=?", pl)["light"] == 4  # north is the sunny side
     sv.set_location(con, BASEL)
     assert db.one(con, "SELECT months FROM tasks WHERE plant_id=? AND kind='duengen'", pid)["months"] == months
 
@@ -258,7 +258,7 @@ def test_new_location_keeps_learned_intervals(con, summer):
 
 
 def test_changing_a_place_keeps_learning_in_proportion(con, summer):
-    pl = place(con, light=4, light_auto=0)
+    pl = place(con, light=3, light_auto=0)
     pid = add(con, place_id=pl)
     sv.check(con, pid, "moist")
     old = sv.plant(con, pid)
@@ -271,30 +271,29 @@ def test_changing_a_place_keeps_learning_in_proportion(con, summer):
 
 def test_best_place_comes_first(con, summer):
     sv.set_location(con, BASEL)
-    south, east = window(con, "S", name="Süd"), window(con, "O", name="Ost")
+    window(con, "S", name="Süd"), window(con, "O", name="Ost")
     window(con, "N", name="Flur", distance_cm=400)
     place(con, name="Balkon", outdoor=1, window="S", light_auto=1)
+    sv.refresh_light(con)
     names = [r["name"] for r in sv.rank_places(con, cat(con, "tropisch"), "Monstera", "Monstera deliciosa")]
     assert names[0] == "Ost"
     assert sv.rank_places(con, cat(con, "kaktus"))[0]["name"] == "Süd"
     assert sv.rank_places(con, cat(con, "winterhart"), "Fächerahorn", "Acer palmatum")[0]["name"] == "Balkon"
-    con.execute("UPDATE places SET capacity=0 WHERE id=?", (east,))
-    assert sv.rank_places(con, cat(con, "tropisch"))[0]["name"] != "Ost" and south
 
 
 def test_warning_lists_all_better_places_and_a_move_can_be_undone(con, summer):
     sv.set_location(con, BASEL)
     dark = window(con, "N", name="Flur", distance_cm=400)
     window(con, "N", name="Ecke", distance_cm=500)  # no better
-    east, south = window(con, "O", name="Ost"), window(con, "S", name="Süd")
-    full = window(con, "O", name="Voll", capacity=0)
+    east = window(con, "O", name="Ost")
+    window(con, "S", name="Süd")  # too sunny instead
     place(con, name="Balkon", outdoor=1, window="O", light_auto=1)
     sv.refresh_light(con)
     pid = add(con, place_id=dark)
     issues, better = sv.spot_check(con, sv.plant(con, pid))
     assert "dunkel" in issues[0]
-    assert [b["id"] for b in better] == [east, south, full]
-    assert not better[0]["reason"] and "sonnig" in better[1]["reason"] and better[2]["full"]
+    assert [b["id"] for b in better] == [east]
+    assert not better[0]["reason"]
     before = sv.plant(con, pid)
     e = sv.move_plant(con, pid, east)
     moved = sv.plant(con, pid)
@@ -315,11 +314,10 @@ def test_ideas_fit_the_place_and_are_varied(con, summer):
     assert {s["category"] for s in sv.fits_here(con, outside)[1]} <= sv.OUTSIDE
 
 
-def test_level_by_hand_counts_for_the_growing_months(con, summer):
+def test_months_set_by_hand_win(con, summer):
     sv.set_location(con, BASEL)
-    pl = dict(db.one(con, "SELECT * FROM places WHERE id=?", window(con, "S", distance_cm=400, light=4, light_auto=0)))
-    assert [m["level"] for m in sv.light_profile(pl)] == [3, 3, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3]
+    by_hand = [1, 1, 2, 2, 3, 3, 3, 3, 2, 2, 1, 1]
+    pl = window(con, "S", light_auto=0, months=",".join(map(str, by_hand)))
+    sv.refresh_light(con)
     sv.set_location(con, SYDNEY)
-    assert [m["level"] for m in sv.light_profile(pl)] == [4, 4, 4, 4, 3, 3, 3, 3, 4, 4, 4, 4]
-    sv.set_location(con, {"name": "Singapur", "lat": 1.35, "lon": 103.8})
-    assert {m["level"] for m in sv.light_profile(pl)} == {4}
+    assert [m["level"] for m in sv.light_profile(db.one(con, "SELECT * FROM places WHERE id=?", pl))] == by_hand

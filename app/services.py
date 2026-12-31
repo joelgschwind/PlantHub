@@ -424,7 +424,7 @@ def tips_for(p, day=None):
     recent = lambda text, n: bool(parse(text)) and timedelta(0) <= day - parse(text) <= timedelta(days=n)
     facts = {
         "outdoor": bool(p["outdoor"]), "indoor": p["place"] is not None and not p["outdoor"],
-        "heater": bool(p["heater"]), "sunny": not p["outdoor"] and (p["light"] or 0) >= 5,
+        "heater": bool(p["heater"]), "sunny": not p["outdoor"] and (p["light"] or 0) >= 4,
         "repotted": recent(p["repotted_on"], 14), "new": recent(p["acquired_on"], 14),
         "streak": p["moist_streak"] >= 3, "limit": bool(p["at_limit"]), "nodrain": not p["drainage"]}
     events = ("repotted", "new", "streak", "limit", "nodrain")
@@ -456,16 +456,13 @@ def tip_of_the_day(all_plants, day=None):
 # ---------- light and places ----------
 
 def light_profile(pl):
-    """Light of a place for each month.
-
-    A level chosen by hand counts for the growing months; the darker months get one level less.
-    """
+    """Light of a place for each month: calculated, or as set by hand."""
     months = sun.profile(where.current.lat, pl["window"], pl["distance_cm"], pl["curtain"], pl["outdoor"],
-                         pl["covered"], pl["view"], pl["lamp_hours"], pl["large_window"])
+                         pl["covered"], pl["large_window"])
     if pl["light_auto"]:
         return months
-    lamp_only = not pl["outdoor"] and pl["window"] == "-"
-    return [{**m, "level": pl["light"] if m["summer"] or lamp_only else max(1, pl["light"] - 1)} for m in months]
+    levels = care.month_list(pl["months"]) or [pl["light"]] * 12
+    return [{**m, "level": level} for m, level in zip(months, levels)]
 
 
 def refresh_light(con):
@@ -478,14 +475,9 @@ def _place_fit(needs, pl):
     return care.fit(needs, light_profile(pl), bool(pl["outdoor"]), pl["min_temp"], bool(pl["heater"]))
 
 
-def places_with_count(con):
-    return [dict(r) for r in db.rows(
-        con, "SELECT l.*, (SELECT count(*) FROM plants p WHERE p.place_id=l.id AND p.archived_on IS NULL) AS used "
-             "FROM places l ORDER BY l.outdoor, l.room, l.name")]
-
-
-def is_full(pl):
-    return pl["capacity"] is not None and pl["used"] >= pl["capacity"]
+def _by_fit(needs):
+    """Sort key: the best fit first, and among equals the one nearest to the brightest light the plant likes."""
+    return lambda r: (r["cost"], abs(r["light"] - (needs["light_max"] or 4)))
 
 
 def spot_check(con, p):
@@ -497,11 +489,11 @@ def spot_check(con, p):
     if not issues:
         return [], []
     better = []
-    for r in places_with_count(con):
+    for r in map(dict, db.rows(con, "SELECT * FROM places ORDER BY room, name")):
         new_cost, new_issues = _place_fit(p, r)
         if r["outdoor"] == pl["outdoor"] and new_cost < cost:
-            better.append({**r, "cost": new_cost, "full": is_full(r), "reason": new_issues[0] if new_issues else ""})
-    return issues, sorted(better, key=lambda r: (r["full"], r["cost"]))
+            better.append({**r, "cost": new_cost, "reason": new_issues[0] if new_issues else ""})
+    return issues, sorted(better, key=_by_fit(p))
 
 
 CATS = {c["key"]: c for c in CATEGORIES}
@@ -522,22 +514,20 @@ def rank_places(con, category_id, species="", botanical=""):
         raise UserError("Bitte eine Kategorie wählen.")
     needs = {**template(c, match_species(species, botanical)), "cat_key": c["key"]}
     out = []
-    for pl in places_with_count(con):
+    for pl in db.rows(con, "SELECT * FROM places ORDER BY outdoor, room, name"):
         cost, issues = _place_fit(needs, pl)
         if not belongs(c["key"], pl["outdoor"]):
             cost, issues = cost + 3, ["Diese Pflanze gehört eher nach " + ("drinnen." if pl["outdoor"] else "draussen.")]
-        elif is_full(pl):
-            cost, issues = cost + 3, ["Hier ist schon alles belegt."]
         out.append({"id": pl["id"], "name": pl["name"], "room": pl["room"], "outdoor": bool(pl["outdoor"]),
-                    "cost": cost, "good": cost == 0,
+                    "cost": cost, "good": cost == 0, "light": pl["light"],
                     "reason": issues[0] if issues else f"Passt gut: {care.LIGHT_LABELS[pl['light']]}."})
-    return sorted(out, key=lambda x: x["cost"])
+    return sorted(out, key=_by_fit(needs))
 
 
 def fits_here(con, pl, ideas=6):
     """Own plants that would be better off here, and species from the list that suit the place."""
     everyone = plants(con)
-    places = {r["id"]: r for r in places_with_count(con)}
+    places = {r["id"]: r for r in db.rows(con, "SELECT * FROM places")}
     own = []
     for p in everyone:
         if p["place_id"] == pl["id"] or not belongs(p["cat_key"], pl["outdoor"]) or _place_fit(p, pl)[0] > 0:

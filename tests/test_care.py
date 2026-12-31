@@ -102,26 +102,29 @@ def level(lat, *a, **k):
 
 
 @pytest.mark.parametrize("window,distance,expected", [
-    ("S", 20, 5), ("SO", 20, 5), ("SW", 20, 5), ("O", 20, 4), ("W", 20, 4), ("NO", 20, 4), ("N", 20, 3),
+    ("S", 20, 4), ("SO", 20, 4), ("SW", 20, 4), ("O", 20, 3), ("W", 20, 3), ("NO", 20, 3), ("N", 20, 2),
     ("S", 200, 2), ("N", 200, 1), ("-", 0, 1)])
 def test_light_by_direction(window, distance, expected):
     assert level(BASEL, window, distance) == expected
+
+
+@pytest.mark.parametrize("window,covered,expected", [
+    ("S", 0, 4), ("SO", 0, 4), ("O", 0, 2), ("NW", 0, 2), ("N", 0, 1), ("S", 1, 2), ("-", 0, 4)])
+def test_light_outside(window, covered, expected):
+    assert level(BASEL, window, outdoor=True, covered=covered) == expected
 
 
 def test_light_follows_the_place_on_earth():
     assert level(SYDNEY, "N", 20) > level(SYDNEY, "S", 20)
     assert len({m["level"] for m in sun.profile(SINGAPORE, "O", 20)}) == 1
     assert level(BASEL, "S", 20, curtain=True) < level(BASEL, "S", 20)
-    assert level(BASEL, "S", 20, view=2) < level(BASEL, "S", 20)
-    assert level(BASEL, "-", lamp=12) == 4
     for lat in (-90, -70, 0, 70, 90):  # polar day and night must not crash
         assert len(sun.profile(lat, "S", 20)) == 12 and 0 <= sun.day_length(lat, JUL) <= 24
 
 
-def test_low_winter_sun_reaches_deep_into_the_room_but_not_for_long():
+def test_low_winter_sun_reaches_deep_into_the_room():
     deep = sun.profile(BASEL, "S", 400)
     assert deep[5]["sun"] == 0 and 0 < deep[11]["sun"] <= 2 and deep[11]["level"] <= 2
-    assert sun.profile(BASEL, "S", 20)[11]["sun"] >= 6  # right at the window nothing is lost
 
 
 def test_large_window_brings_light_deep_into_the_room():
@@ -132,13 +135,17 @@ def test_large_window_brings_light_deep_into_the_room():
 
 def test_months_do_not_jump_up_and_down():
     from itertools import product
-    kommode = sun.profile(47.52, "W", 300, covered=True, large=True)
-    assert [m["level"] for m in kommode] == [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1]
-    for w, d, large, covered, view in product(sun.DIRECTIONS, range(0, 501, 50), (0, 1), (0, 1), (0, 1, 2)):
-        levels = [m["level"] for m in sun.profile(BASEL, w, d, covered=covered, view=view, large=large)]
+    for w, d, large in product(sun.DIRECTIONS, range(0, 501, 50), (0, 1)):
+        levels = [m["level"] for m in sun.profile(BASEL, w, d, large=large)]
         turns = [b - a for a, b in zip(levels, levels[1:] + levels[:1]) if a != b]
         flips = sum((a > 0) != (b > 0) for a, b in zip(turns, turns[1:] + turns[:1]))
-        assert flips <= 4, (w, d, large, covered, view, levels)  # at most a high in summer and one in winter
+        assert flips <= 4, (w, d, large, levels)  # at most a high in summer and one in winter
+
+
+def test_light_in_words():
+    months = [{"month": m, "summer": 3 <= m <= 9, "level": 1 if m in (11, 12, 1) else 2} for m in range(1, 13)]
+    assert care.light_text(months) == "Halbschattig, November bis Januar schattig"
+    assert care.light_text([{**m, "level": 4} for m in months]) == "Sonnig"
 
 
 def test_seasons_are_named_by_month():
@@ -168,7 +175,7 @@ def test_seasons_around_the_world():
     assert where.current.country == "CH" and not where.current.tropical
 
 
-NEEDS = {"light_min": 3, "light_max": 4, "min_temp": 15, "cat_key": "tropisch"}
+NEEDS = {"light_min": 2, "light_max": 3, "min_temp": 15, "cat_key": "tropisch"}
 
 
 def test_fit():
@@ -179,6 +186,8 @@ def test_fit():
     cost, issues = fit("S", 20)
     assert cost and "Zu sonnig" in issues[0]
     assert "kalt" in fit("O", 20, place_min_temp=8)[1][0]
+    geranium = {"light_min": 3, "light_max": 4, "min_temp": 3, "cat_key": "balkon"}
+    assert care.fit(geranium, sun.profile(BASEL, "O", outdoor=True), True) == (0, [])  # half shade is enough outside
 
 
 def test_month_span():

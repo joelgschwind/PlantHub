@@ -1,7 +1,7 @@
 """Sun position, day length and light per month for any place on earth. No network, no dependencies.
 
 The light of a place is estimated as a daily light sum (mol per m² and day). Clouds are included as a
-rough average; bright walls and reflections are not. A measured or chosen light level always wins.
+rough average; bright walls and reflections are not. Months set by hand always win.
 """
 from datetime import date
 from functools import lru_cache
@@ -15,11 +15,11 @@ SKY_SHARE = 0.55       # part of the light that comes from the whole sky instead
 PLANT_TOP = 0.8  # metres
 # Upper edge, half the width, and the distance in metres at which the light of the sky has halved.
 ORDINARY, LARGE = (2.2, 1.0, 1.0), (2.4, 2.5, 2.0)
-VIEW = {0: (1.0, 0), 1: (0.7, 15), 2: (0.4, 35)}  # view: (share of sky left, sun hidden below this height)
-LAMP_PER_HOUR = 0.36   # an ordinary plant lamp, about 100 µmol per m² and second
 MARGIN = 0.15          # the estimate is not more exact than this
-INDOOR_LEVELS = (0.7, 2.0, 4.2, 9.0)
-OUTDOOR_LEVELS = (3.0, 7.0, 12.0, 19.0)
+# Levels as on plant labels: 1 schattig, 2 halbschattig, 3 hell, 4 sonnig. Outside, "halbschattig" means about
+# three to six hours of sun and "sonnig" more; "hell" is a word for rooms only.
+INDOOR_LEVELS = (0.7, 4.2, 9.0)
+OUTDOOR_LEVELS = (10.5, 19.0)
 
 
 def _declination(n: int) -> float:
@@ -59,9 +59,8 @@ def _open_sky(lat: float, n: int) -> float:
 
 
 @lru_cache(maxsize=2000)
-def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp, large):
+def _month(lat, n, window, distance, curtain, outdoor, covered, large):
     """Light sum and hours of possible direct sun for one day."""
-    sky, hidden = VIEW[view]
     top, half_width, reach = LARGE if large else ORDINARY
     roof = 50 if covered else 90  # a balcony above keeps out the high sun
     facing = DIRECTIONS.get(window)
@@ -75,7 +74,7 @@ def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp, larg
         s = sin(radians(height))
         strength = exp(-0.25 / s)  # weaker near the horizon
         direct_all += strength * s
-        if height < max(hidden, 5) or (facing is not None and height > roof):
+        if height < 5 or (facing is not None and height > roof):
             continue
         if facing is None:
             if outdoor:
@@ -97,27 +96,28 @@ def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp, larg
         direct += hit
     scale = total * (1 - SKY_SHARE) / direct_all if direct_all else 0.0
     beam, bounce = direct * scale, floor * scale
-    diffuse = total * SKY_SHARE * sky * (0.75 if covered else 1.0) * (1.0 if facing is None else 0.5)
+    diffuse = total * SKY_SHARE * (0.75 if covered else 1.0) * (1.0 if facing is None else 0.5)
     if outdoor:
         return beam + diffuse, sun
     if facing is None:
-        return lamp * LAMP_PER_HOUR, 0.0
+        return 0.0, 0.0
     light = GLASS * (0.5 if curtain else 1.0) * (0.7 * beam + (0.5 * diffuse + 0.25 * bounce) / (1 + (distance / 100 / reach) ** 2))
-    return light + lamp * LAMP_PER_HOUR, 0.0 if curtain else sun
+    return light, 0.0 if curtain else sun
 
 
 def light_level(amount: float, outdoor: bool) -> int:
-    return 1 + sum(amount >= limit for limit in (OUTDOOR_LEVELS if outdoor else INDOOR_LEVELS))
+    if outdoor:
+        return (1, 2, 4)[sum(amount >= limit for limit in OUTDOOR_LEVELS)]
+    return 1 + sum(amount >= limit for limit in INDOOR_LEVELS)
 
 
-def profile(lat, window, distance_cm=0, curtain=False, outdoor=False, covered=False, view=0, lamp=0.0,
-            large=False):
-    """Twelve months, each with `level` (1-5), `sun` (possible hours per day) and `summer` (is it growing time)."""
+def profile(lat, window, distance_cm=0, curtain=False, outdoor=False, covered=False, large=False):
+    """Twelve months, each with `level` (1-4), `sun` (possible hours per day) and `summer` (is it growing time)."""
     out = []
     for m in range(1, 13):
         day = date(2027, m, 15)
         amount, sun = _month(round(lat, 1), day.timetuple().tm_yday, window, distance_cm or 0, bool(curtain),
-                             bool(outdoor), bool(covered), view or 0, lamp or 0.0, bool(large))
+                             bool(outdoor), bool(covered), bool(large))
         out.append({"month": m, "level": light_level(amount, outdoor), "sun": round(sun * 2) / 2,
                     "summer": winter_weight(lat, day) < 0.5, "amount": amount})
     # A month just across the border between two levels joins the main level. Otherwise tiny

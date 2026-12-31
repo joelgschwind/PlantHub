@@ -62,10 +62,18 @@ A place is one exact spot, such as "Fensterbank, Wohnzimmer". Create two or thre
 1. Open **Mehr → Plätze → Neuer Platz**.
 2. Enter the room (**Raum**) and the spot (**Platz**).
 3. Choose inside (**Drinnen**) or outside (**Draussen**), and tap the direction the window faces. The compass on your phone shows it.
-4. Choose the window size (**Normal** or **Grosse Front**, a window front from floor to ceiling and several metres wide). Enter the distance to the window, and tick what applies: a curtain, a radiator nearby, or a balcony above the window.
-5. Tap **Platz speichern**. PlantHub calculates the light by itself.
+4. For a room, choose the window size (**Normal** or **Grosse Front**, a window front from floor to ceiling and several metres wide). Enter the distance to the window, and tick a curtain or a radiator nearby.
+5. Look at the light for each month. PlantHub estimates it from your entries. If a month is wrong, tap it to change it.
+6. Tap **Platz speichern**.
 
-Under **Genauer, falls nötig** you can add more if you want: trees or houses that block the view, a plant lamp, how many pots fit, or your own brightness.
+The four levels are the words you find on plant labels:
+
+| Level | In a room | Outside |
+| --- | --- | --- |
+| **Sonnig** (sunny) | A lot of direct sun, for example at a south window | More than about 6 hours of sun |
+| **Hell** (bright) | Close to a window, little direct sun | Not used, half shade is enough |
+| **Halbschattig** (half shade) | Some distance from the window, or at a north window | About 3 to 6 hours of sun |
+| **Schattig** (shady) | Deep in the room | Less than about 3 hours of sun |
 
 <p align="center"><img src="docs/guide/place.png" width="240" alt="Form for a new place"></p>
 
@@ -210,7 +218,7 @@ PlantHub compares what a plant needs with the light at its spot, for every month
 </tr>
 <tr>
 <td valign="top"><b>Mehr → Plätze</b> shows who stands where. Orange means the place doesn't quite fit.</td>
-<td valign="top">Tap a place to see its light over the year and what would grow well there.</td>
+<td valign="top">Tap a place to see its light for each month and what would grow well there.</td>
 <td valign="top">The plant's page explains the reason. Tap it to see better places.</td>
 <td valign="top">All better places, the best first.</td>
 </tr>
@@ -220,7 +228,7 @@ PlantHub compares what a plant needs with the light at its spot, for every month
 
 **What fits here (Passt hierhin):** each place lists your own plants that would do better there, and separately a few ideas to buy.
 
-The light is an estimate from the direction, the distance and the path of the sun. Trees and buildings count only if you enter them. If you know better, set the brightness yourself in the form. Your value counts for the brighter months; for the darker months, PlantHub uses one level less.
+The light is an estimate from the direction, the distance and the path of the sun. It does not know about a tree outside or a plant lamp. Tap **Monate anpassen** and set the months yourself: one tap on a month goes to the next level, and a tap on a level sets all months.
 
 You can also change a plant's place at any time with the pencil.
 

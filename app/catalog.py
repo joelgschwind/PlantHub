@@ -1,7 +1,7 @@
 """Built-in knowledge in German: categories, common species and tips.
 
 All numbers are starting points from common practice. Every value can be changed in the app.
-Light scale: 1 dunkel, 2 halbschattig, 3 mässig hell, 4 hell, 5 volle Sonne.
+Light scale, as on plant labels: 1 schattig, 2 halbschattig, 3 hell, 4 sonnig.
 Months are written for the northern hemisphere and shifted for homes in the south.
 """
 import csv
@@ -21,59 +21,59 @@ SPRING = "2,3,4,5"
 
 CATEGORIES = [
     _cat("tropisch", "Tropische Blattpflanzen", "🌿", "Monstera, Efeutute, Philodendron",
-         "Giessen, wenn die obersten 2–3 cm trocken sind", 7, 13, 3, 4, 15,
+         "Giessen, wenn die obersten 2–3 cm trocken sind", 7, 13, 2, 3, 15,
          "Grünpflanzendünger, halbe Dosis", 30, MAR_SEP, 730, SPRING, "3,4,5",
          "Hell, aber ohne Mittagssonne."),
     _cat("feucht", "Feuchtigkeitsliebende", "🍃", "Calathea, Farn, Einblatt",
-         "Giessen, wenn die Oberfläche gerade antrocknet", 4, 7, 2, 3, 16,
+         "Giessen, wenn die Oberfläche gerade antrocknet", 4, 7, 2, 2, 16,
          "Grünpflanzendünger, halbe Dosis", 30, MAR_SEP, 730, SPRING, "",
          "Kalkarmes Wasser und hohe Luftfeuchtigkeit tun gut."),
     _cat("baum", "Zimmerbäume", "🌳", "Gummibaum, Ficus, Drachenbaum",
-         "Giessen, wenn zwei Drittel der Erde trocken sind", 10, 18, 3, 4, 15,
+         "Giessen, wenn zwei Drittel der Erde trocken sind", 10, 18, 2, 3, 15,
          "Grünpflanzendünger, halbe Dosis", 30, MAR_SEP, 1095, SPRING, "3,4,5",
          "Mag keinen häufigen Platzwechsel."),
     _cat("robust", "Sehr Robuste", "🪴", "Bogenhanf, Glücksfeder (ZZ)",
-         "Giessen, wenn die Erde ganz durchgetrocknet ist", 16, 35, 1, 4, 13,
+         "Giessen, wenn die Erde ganz durchgetrocknet ist", 16, 35, 1, 3, 13,
          "Grünpflanzendünger, halbe Dosis", 60, APR_SEP, 1095, SPRING, "",
          "Zu viel Wasser ist fast die einzige Gefahr."),
     _cat("sukkulent", "Sukkulenten", "🪷", "Echeveria, Aloe, Geldbaum",
-         "Giessen, wenn die Erde ganz trocken ist", 14, 30, 4, 5, 8,
+         "Giessen, wenn die Erde ganz trocken ist", 14, 30, 3, 4, 8,
          "Kakteendünger", 30, APR_AUG, 1095, SPRING, "",
          "So hell wie möglich, durchlässige Erde."),
     _cat("kaktus", "Kakteen", "🌵", "Wüstenkakteen",
-         "Giessen, wenn die Erde ganz trocken ist", 18, 60, 4, 5, 8,
+         "Giessen, wenn die Erde ganz trocken ist", 18, 60, 3, 4, 8,
          "Kakteendünger", 30, APR_AUG, 1095, SPRING, "",
          "Kühle, fast trockene Winterruhe bei 8–12 °C fördert Blüten."),
     _cat("orchidee", "Orchideen", "🦋", "Phalaenopsis",
-         "Tauchen, wenn die Wurzeln silbrig werden, dann gut abtropfen lassen", 7, 10, 3, 4, 16,
+         "Tauchen, wenn die Wurzeln silbrig werden, dann gut abtropfen lassen", 7, 10, 2, 3, 16,
          "Orchideendünger", 18, "", 730, SPRING, "",
          "Nie im Wasser stehen lassen, kein Wasser ins Herz. Im Winter halbe Düngerdosis."),
     _cat("bluehend", "Blühende Zimmerpflanzen", "🌺", "Anthurie, Usambaraveilchen, Begonie",
-         "Giessen, wenn die obersten 2 cm trocken sind", 6, 10, 3, 4, 16,
+         "Giessen, wenn die obersten 2 cm trocken sind", 6, 10, 2, 3, 16,
          "Blühpflanzendünger", 14, MAR_SEP, 730, SPRING, "",
          "Verblühtes regelmässig entfernen."),
     _cat("winter", "Winterblüher", "❄️", "Alpenveilchen, Weihnachtskaktus",
-         "Giessen, wenn die obersten 2 cm trocken sind", 12, 6, 3, 4, 10,
+         "Giessen, wenn die obersten 2 cm trocken sind", 12, 6, 2, 3, 10,
          "Blühpflanzendünger", 18, "10,11,12,1,2,3", 730, "4,5,6", "",
          "Wächst im Winter, ruht im Sommer. Hell und kühl stellen."),
     _cat("mediterran", "Mediterrane Kübelpflanzen", "🍋", "Olive, Zitrone, Oleander",
-         "Giessen, wenn die obersten 3 cm trocken sind", 3, 14, 4, 5, 5,
+         "Giessen, wenn die obersten 3 cm trocken sind", 3, 14, 3, 4, 5,
          "Zitrus- oder Kübelpflanzendünger", 10, APR_AUG, 1095, SPRING, "2,3",
          "Winterquartier hell und kühl bei 5–10 °C, dann kaum giessen."),
     _cat("kraeuter", "Küchenkräuter", "🌱", "Basilikum, Petersilie, Minze, Schnittlauch",
-         "Giessen, wenn die Oberfläche antrocknet", 2, 4, 4, 5, 10,
+         "Giessen, wenn die Oberfläche antrocknet", 2, 4, 3, 4, 10,
          "Bio-Kräuterdünger", 24, APR_SEP, 365, "3,4,5", "",
          "Regelmässig ernten hält sie buschig."),
     _cat("balkon", "Balkonblumen", "🌸", "Geranie, Petunie",
-         "Giessen, wenn die Oberfläche antrocknet", 1, None, 4, 5, 3,
+         "Giessen, wenn die Oberfläche antrocknet", 1, None, 3, 4, 3,
          "Balkonblumendünger", 7, "5,6,7,8,9", None, "", "",
          "Saisonpflanzen: im Winter macht der Hub Pause."),
     _cat("winterhart", "Winterharte Kübel", "🌲", "Buchs, Lavendel, kleine Sträucher",
-         "Giessen, wenn die obersten 3 cm trocken sind", 3, 21, 2, 5, -15,
+         "Giessen, wenn die obersten 3 cm trocken sind", 3, 21, 2, 4, -15,
          "Langzeitdünger", 365, "3,4", 1095, "3,4", "3,4,8",
          "Auch im Winter an frostfreien Tagen etwas giessen."),
     _cat("fleisch", "Fleischfressende", "🪰", "Venusfliegenfalle, Sonnentau",
-         "Nie austrocknen lassen, nur Regenwasser oder destilliertes Wasser", 2, 5, 4, 5, 3,
+         "Nie austrocknen lassen, nur Regenwasser oder destilliertes Wasser", 2, 5, 3, 4, 3,
          "", None, "", 730, "2,3", "",
          "Nie düngen. Die Venusfliegenfalle braucht eine kühle Winterruhe."),
 ]
@@ -99,7 +99,7 @@ RULES = {"o": "Giessen, wenn die Oberfläche gerade antrocknet",
 def _load_species():
     """species.csv: a value is only filled in where a species differs from its category.
 
-    light: "3-4" · days: "7/13" summer and winter, "2/-" for a winter break · rule: letter from RULES or own text
+    light: "2-3" · days: "7/13" summer and winter, "2/-" for a winter break · rule: letter from RULES or own text
     """
     def num(v):
         return float(v) if v not in ("", "-") else None

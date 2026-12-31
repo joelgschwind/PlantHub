@@ -21,9 +21,26 @@ def web():
         yield c
 
 
-WITHOUT_V3 = ("ALTER TABLE places DROP COLUMN view; ALTER TABLE places DROP COLUMN lamp_hours;"
-              "ALTER TABLE places DROP COLUMN capacity; ALTER TABLE plants DROP COLUMN moved_on;"
-              "ALTER TABLE places DROP COLUMN large_window;")
+
+
+def old_version(web, version, extra):
+    """Turns the database into one from an older release, with the same plants and settings."""
+    with db.session() as con:
+        keep = {t: [dict(r) for r in db.rows(con, f"SELECT * FROM {t}")] for t in ("settings", "people", "categories", "plants")}
+    con = db.open_db()
+    con.execute("PRAGMA foreign_keys=OFF")
+    for t in [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]:
+        con.execute(f"DROP TABLE {t}")
+    con.commit()
+    for sql in db.MIGRATIONS[:version]:
+        con.executescript(sql)
+    for t, rows in keep.items():
+        known = {r[1] for r in con.execute(f"PRAGMA table_info({t})")}
+        for r in rows:
+            db.insert(con, t, {k: v for k, v in r.items() if k in known})
+    con.executescript(f"{extra} PRAGMA user_version={version};")
+    con.commit()
+    con.close()
 
 
 def jpeg(size=(2400, 1800)):
@@ -104,7 +121,7 @@ def test_saving_the_edit_form_unchanged_changes_nothing(web):
         before = dict(db.one(con, "SELECT * FROM plants"))
     r = web.post("/pflanzen/1/bearbeiten", data=dict(
         name="Monstera", species="Monstera", place_id="1", pot_cm="27", pot_material="kunststoff", rule=before["rule"],
-        water_summer="9.1", water_winter="16.9", light_min="3", light_max="4", min_temp="15", toxic="giftig", status="gesund"))
+        water_summer="9.1", water_winter="16.9", light_min="2", light_max="3", min_temp="15", toxic="giftig", status="gesund"))
     assert "Gespeichert" in r.text
     with db.session() as con:
         assert dict(db.one(con, "SELECT * FROM plants")) == before
@@ -112,7 +129,7 @@ def test_saving_the_edit_form_unchanged_changes_nothing(web):
 
 def test_places_and_trip(web):
     r = web.post("/plaetze", data={"name": "Balkon", "outdoor": "1", "window": "S", "covered": "1"})
-    assert "Direkte Sonne" in r.text and "regengeschützt" in web.get("/plaetze").text
+    assert "Halbschattig" in r.text and "regengeschützt" in web.get("/plaetze").text
     new_plant(web)
     from app.clock import today
     from datetime import timedelta
@@ -247,9 +264,8 @@ def test_removed_person_is_not_replaced_by_the_next_one(web):
 
 def test_upgrade_from_the_first_version(web):
     """Names, the name saved on the phone, and a hub without any name."""
-    with db.session() as con:
-        con.executescript(WITHOUT_V3 + "DROP TABLE people; CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);"
-                          "INSERT INTO people(name) VALUES('Jörg'),('Mia'); PRAGMA user_version=1;")
+    old_version(web, 1, "DROP TABLE people; CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);"
+                       "INSERT INTO people(name) VALUES('Jörg'),('Mia');")
     db.init()
     assert names() == ["Jörg", "Mia"]
     web.cookies.delete("planthub_person")
@@ -358,17 +374,29 @@ def test_place_page_and_recommendation(web):
     assert web.get("/plaetze/99").url.path == "/"
 
 
-def test_upgrade_from_version_one(web):
-    """An existing hub keeps its plants and intervals and gets better light values."""
-    web.post("/plaetze", data={"name": "Fenster", "window": "N", "distance_cm": "20"})
-    new_plant(web, place_id="1")
+def test_upgrade_keeps_intervals_and_translates_the_light(web):
+    new_plant(web)
+    old_version(web, 2, "INSERT INTO places(name, window, distance_cm, light) VALUES('Fenster', 'N', 20, 1);"
+                        "INSERT INTO places(name, light, light_auto) VALUES('Lampe', 4, 0);"
+                        "UPDATE plants SET place_id=1, light_min=3, light_max=5;")
     with db.session() as con:
         before = dict(db.one(con, "SELECT water_summer, water_winter, next_check FROM plants"))
-        db.put(con, "town", '{"name": "Basel, Basel-Stadt, CH", "lat": 47.56, "lon": 7.59}')
-        con.execute("UPDATE places SET light=1")
-        con.executescript(WITHOUT_V3 + "PRAGMA user_version=2;")
     db.init()
     with db.session() as con:
         assert dict(db.one(con, "SELECT water_summer, water_winter, next_check FROM plants")) == before
-        assert db.one(con, "SELECT light FROM places")["light"] == 3
-    assert web.get("/").url.path == "/" and web.get("/plaetze/1").status_code == 200
+        assert tuple(db.one(con, "SELECT light_min, light_max FROM plants")) == (2, 4)
+        assert [r["light"] for r in db.rows(con, "SELECT light FROM places")] == [2, 3]
+    for url in ("/", "/pflanzen/1", "/plaetze", "/plaetze/1", "/plaetze/2/bearbeiten"):
+        assert web.get(url).url.path == url
+
+
+def test_light_preview_and_months_by_hand(web):
+    south = web.get("/plaetze/licht?outdoor=0&window=S&distance_cm=20").json()
+    assert len(south) == 12 and max(south) == 4
+    assert set(web.get("/plaetze/licht?outdoor=1&window=O").json()) <= {1, 2, 4}
+    data = {"name": "Regal", "window": "N", "distance_cm": "300", "outdoor": "0"}
+    r = web.post("/plaetze", data={**data, "months": "1,1,2,3,3,3,3,3,2,1,1,1"})
+    assert "Hell, " in r.text and "Von Hand angepasst" in r.text
+    r = web.post("/plaetze", data={**data, "lid": "1", "months": ""})
+    assert "Schattig" in r.text and "Von Hand" not in r.text
+    assert "Von Hand" not in web.post("/plaetze", data={**data, "months": "9,1"}).text

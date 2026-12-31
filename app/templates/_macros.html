@@ -36,6 +36,10 @@
 {% for k, v in LIGHT.items() %}<option value="{{ k }}"{% if k == value %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
 {% endmacro %}
 
+{# Twelve months as one band, coloured by light. With `edit` each month is a button. #}
+{% macro months_band(months, outdoor=False, edit=False) %}<div class="band">{% for x in months or [] %}{% if edit %}<button type="button" class="l{{ x.level }}" data-level="{{ x.level }}" data-name="{{ MONTH_NAMES[loop.index0] }}"><span>{{ MONTHS[loop.index0] }}</span></button>{% else %}<div class="l{{ x.level }}{{ ' now' if x.month == today().month }}"><span aria-hidden="true">{{ MONTHS[loop.index0] }}</span><span class="sr">{{ MONTH_NAMES[loop.index0] }}: {{ LIGHT[x.level] }}</span></div>{% endif %}{% endfor %}</div>
+<div class="levels">{% for k, v in LIGHT.items() %}{% if edit %}<button type="button" class="{{ 'indoor' if k == 3 }}" data-all="{{ k }}"><i class="l{{ k }}"></i>{{ v|upfirst }}</button>{% elif not (outdoor and k == 3) %}<span><i class="l{{ k }}"></i>{{ v|upfirst }}</span>{% endif %}{% endfor %}</div>{% endmacro %}
+
 {% macro place_options(places, current) %}
 <option value="">Noch kein Platz</option>
 {% for pl in places %}<option value="{{ pl.id }}"{% if pl.id == current %} selected{% endif %}>{{ pl.name }}{{ ', ' ~ pl.room if pl.room }}{{ ' (draussen)' if pl.outdoor }}</option>{% endfor %}

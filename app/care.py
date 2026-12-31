@@ -11,7 +11,7 @@ NEW_FEED_PAUSE = 28
 RAIN_MM = 5.0
 HEAT_C = 30.0
 
-LIGHT_LABELS = {1: "dunkel", 2: "halbschattig", 3: "mässig hell", 4: "hell", 5: "volle Sonne"}
+LIGHT_LABELS = {1: "schattig", 2: "halbschattig", 3: "hell", 4: "sonnig"}
 
 
 def winter_weight(day: date) -> float:
@@ -42,9 +42,9 @@ def start_factor(pot_cm=None, material=None, light=None, heater=False) -> float:
         f *= 0.75 if pot_cm < 12 else 1.3 if pot_cm > 25 else 1.0
     if material == "ton":
         f *= 0.8
-    if light is not None and light <= 2:
+    if light is not None and light == 1:
         f *= 1.3
-    elif light == 5 or heater:
+    elif light == 4 or heater:
         f *= 0.8
     return f
 
@@ -145,12 +145,25 @@ def month_span(months, short=False) -> str:
     return " und ".join(MONTHS[r[0] - 1] + (f" bis {MONTHS[r[-1] - 1]}" if len(r) > 1 else "") for r in runs)
 
 
+def light_text(months) -> str:
+    """"Halbschattig, November bis Januar schattig"."""
+    main = sun.main_level(months)
+    out = [LIGHT_LABELS[main].capitalize()]
+    for level, label in LIGHT_LABELS.items():
+        span = [m["month"] for m in months if m["level"] == level]
+        if level != main and span:
+            out.append(f"{month_span(span)} {label}")
+    return ", ".join(out)
+
+
 def fit(needs: dict, months: list, outdoor=False, place_min_temp=None, heater=False):
     """Compares a plant with a place. Returns (cost, problems); cost 0 means it fits well.
 
     needs: light_min, light_max, min_temp, cat_key. months: light profile of the place.
     """
-    low, high = needs["light_min"] or 1, needs["light_max"] or 5
+    low, high = needs["light_min"] or 1, needs["light_max"] or 4
+    if outdoor and low == 3:
+        low = 2  # outside there is no "hell", half shade is bright enough
     main, cost, out = sun.main_level(months), 0.0, []
     if main < low:
         cost += low - main
@@ -162,7 +175,7 @@ def fit(needs: dict, months: list, outdoor=False, place_min_temp=None, heater=Fa
         if dark:
             cost += 0.5
             out.append(f"Zu dunkel von {month_span(dark)}. Eine Pflanzenlampe oder ein hellerer "
-                       "Winterplatz hilft.")
+                       "Platz hilft.")
     if main > high:
         cost += main - high
         bright = [m["month"] for m in months if m["level"] > high]

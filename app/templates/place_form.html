@@ -12,11 +12,13 @@
 <label class="indoor haswindow">Abstand zum Fenster in cm<input name="distance_cm" inputmode="numeric" value="{{ pl.distance_cm|num if pl }}" placeholder="0 = direkt am Fenster"></label>
 <div><label class="tick indoor"><input type="checkbox" name="curtain" value="1"{{ on(pl and pl.curtain) }}>Heller Vorhang davor</label>
 <label class="tick indoor"><input type="checkbox" name="heater" value="1"{{ on(pl and pl.heater) }}>Heizkörper in der Nähe</label>
-<label class="tick"><input type="checkbox" name="covered" value="1"{{ on(pl and pl.covered) }}><span class="indoor">Balkon oder Vordach über dem Fenster</span><span class="outdoor">Regengeschützt, zum Beispiel unter einem Balkon</span></label></div>
-<details class="fold"{% if pl and (pl.view or pl.lamp_hours or pl.capacity or not pl.light_auto or pl.min_temp is not none or pl.note) %} open{% endif %}><summary>Genauer, falls nötig{{ m.icon('chevron-right') }}</summary><div class="stack">
-<label>Sicht zum Himmel<select name="view">{% for k, v in VIEWS.items() %}<option value="{{ k }}"{% if pl and pl.view == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select><small>Verdeckt durch Bäume oder das Haus gegenüber.</small></label>
-<div class="pair"><label class="indoor">Pflanzenlampe, Stunden am Tag<input name="lamp_hours" inputmode="decimal" value="{{ pl.lamp_hours|num if pl and pl.lamp_hours }}"></label><label>Platz für … Töpfe<input name="capacity" inputmode="numeric" value="{{ pl.capacity|num if pl }}"></label></div>
-<label>Helligkeit {{ 'von ' ~ season() if season(False) else 'das ganze Jahr' }}{{ m.light_select('light', pl.light if pl and not pl.light_auto, 'Automatisch berechnen') }}{% if season(False) %}<small>Bei einem eigenen Wert rechnet der Hub von {{ season(False) }} eine Stufe weniger.</small>{% endif %}</label>
+<label class="tick outdoor"><input type="checkbox" name="covered" value="1"{{ on(pl and pl.covered) }}>Regengeschützt, zum Beispiel unter einem Balkon</label></div>
+<fieldset id="licht" class="lightcard"><legend class="sr">Licht pro Monat</legend><h2 id="lighttext" aria-live="polite">Licht</h2>
+<input type="hidden" name="months" value="{{ pl.months if pl and not pl.light_auto }}">
+{{ m.months_band(months or [{'level': 1, 'month': 0}] * 12, edit=True) }}
+<p class="note" id="lighthint">Stimmt etwas nicht? Tippe auf einen Monat, um ihn zu ändern, oder auf eine Stufe für alle Monate.</p>
+<button type="button" class="text" id="lightauto" hidden>Wieder automatisch berechnen</button></fieldset>
+<details class="fold"{% if pl and (pl.min_temp is not none or pl.note) %} open{% endif %}><summary>Weitere Angaben{{ m.icon('chevron-right') }}</summary><div class="stack">
 <label class="indoor">Kälteste Temperatur im Winter in °C<input name="min_temp" value="{{ pl.min_temp|num if pl }}"><small>Leer lassen, wenn normal geheizt.</small></label>
 <label>Notiz<input name="note" value="{{ pl.note if pl }}"></label></div></details>
 {% if pl %}<p class="note">Ändert sich das Licht, passt der Hub die Giessabstände der Pflanzen hier an.</p>{% endif %}

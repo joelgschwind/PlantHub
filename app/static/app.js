@@ -175,7 +175,7 @@ function setupSteps(form) {
 function setupPlace() {
   const form = $("#placeform");
   if (!form) return;
-  const run = () => { form.dataset.outside = form.elements.outdoor.value; };
+  const run = () => { form.dataset.outside = form.elements.outdoor.value; form.dataset.window = form.elements.window.value; };
   form.addEventListener("change", run);
   run();
 }

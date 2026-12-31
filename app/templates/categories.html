@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}{% block title %}Kategorien – PlantHub{% endblock %}
 {% block main %}
 {{ m.head('Kategorien', '/mehr', 'Startwerte für neue Pflanzen') }}
-<div class="cats">{% for c in items %}<a class="cat" href="/kategorien/{{ c.id }}"><span>{{ m.art(c.key, c.icon) }}<b>{{ c.name }}</b><small>Sommer {{ c.water_summer|num }}, Winter {{ c.water_winter|num ~ ' Tage' if c.water_winter else 'Pause' }}{% if c.used %}<br>{{ c.used }} in Gebrauch{% endif %}</small></span></a>{% endfor %}</div>
+<div class="cats">{% for c in items %}<a class="cat" href="/kategorien/{{ c.id }}"><span>{{ m.art(c.key, c.icon) }}<b>{{ c.name }}</b><small>{% if season(False) %}{{ season(True, True) }}: {{ c.water_summer|num }} Tage<br>{{ season(False, True) }}: {{ c.water_winter|num ~ ' Tage' if c.water_winter else 'Pause' }}{% else %}{{ c.water_summer|num }} Tage{% endif %}{% if c.used %}<br>{{ c.used }} in Gebrauch{% endif %}</small></span></a>{% endfor %}</div>
 {% endblock %}

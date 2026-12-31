@@ -124,6 +124,24 @@ def test_low_winter_sun_reaches_deep_into_the_room_but_not_for_long():
     assert sun.profile(BASEL, "S", 20)[11]["sun"] >= 6  # right at the window nothing is lost
 
 
+def test_large_window_brings_light_deep_into_the_room():
+    ordinary, large = sun.profile(BASEL, "S", 400), sun.profile(BASEL, "S", 400, large=True)
+    assert sun.main_level(large) > sun.main_level(ordinary)
+    assert all(a["amount"] <= b["amount"] for a, b in zip(ordinary, large))
+
+
+def test_seasons_are_named_by_month():
+    def load(lat):
+        where.load({"name": "X", "lat": lat, "lon": 0})
+    load(BASEL)
+    assert (care.season(), care.season(False)) == ("März bis September", "Oktober bis Februar")
+    assert care.season(True, True) == "Mär–Sep"
+    load(SYDNEY)
+    assert care.season() == "September bis April"
+    load(SINGAPORE)
+    assert (care.season(), care.season(False)) == ("das ganze Jahr", "")
+
+
 def test_day_length_is_right():
     assert sun.day_length(BASEL, date(2026, 6, 21)) == pytest.approx(16.0, abs=0.15)
     assert sun.day_length(BASEL, date(2026, 12, 21)) == pytest.approx(8.4, abs=0.15)

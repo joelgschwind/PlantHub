@@ -457,13 +457,16 @@ def tip_of_the_day(all_plants, day=None):
 # ---------- light and places ----------
 
 def light_profile(pl):
-    """Light of a place for each month. A light level chosen by hand shifts the whole curve."""
+    """Light of a place for each month.
+
+    A level chosen by hand counts for the growing months; the darker months get one level less.
+    """
     months = sun.profile(where.current.lat, pl["window"], pl["distance_cm"], pl["curtain"], pl["outdoor"],
-                         pl["covered"], pl["view"], pl["lamp_hours"])
-    if not pl["light_auto"]:
-        shift = pl["light"] - sun.main_level(months)
-        months = [{**m, "level": min(5, max(1, m["level"] + shift))} for m in months]
-    return months
+                         pl["covered"], pl["view"], pl["lamp_hours"], pl["large_window"])
+    if pl["light_auto"]:
+        return months
+    lamp_only = not pl["outdoor"] and pl["window"] == "-"
+    return [{**m, "level": pl["light"] if m["summer"] or lamp_only else max(1, pl["light"] - 1)} for m in months]
 
 
 def refresh_light(con):

@@ -31,9 +31,9 @@ The app is in German, so the guide uses the German button names and explains the
 
 **PlantHub asks you to check the soil, not to water blindly.** Too much water is the most common way to lose a houseplant. On the day a plant is due, you test the soil and tap what you found.
 
-**It learns from your answers.** If the soil is often still moist, PlantHub waits a little longer next time. If it was far too dry, it asks sooner. Every plant learns its own interval, separately for summer and winter.
+**It learns from your answers.** If the soil is often still moist, PlantHub waits a little longer next time. If it was far too dry, it asks sooner. Every plant learns its own interval, separately for the brighter and the darker months.
 
-**It knows your seasons.** PlantHub calculates the length of the day where you live and moves smoothly between the summer and winter interval. This works anywhere: the seasons turn around south of the equator, and near the equator it is always growing time.
+**It knows your seasons.** PlantHub calculates the length of the day where you live and moves smoothly between two intervals. The app names the months instead of "summer" and "winter": in Basel "März bis September" and "Oktober bis Februar", in Sydney "September bis April" and "Mai bis August". Near the equator, one interval covers the whole year.
 
 **You find everything in the bar at the bottom:**
 
@@ -62,10 +62,10 @@ A place is one exact spot, such as "Fensterbank, Wohnzimmer". Create two or thre
 1. Open **Mehr → Plätze → Neuer Platz**.
 2. Enter the room (**Raum**) and the spot (**Platz**).
 3. Choose inside (**Drinnen**) or outside (**Draussen**), and tap the direction the window faces. The compass on your phone shows it.
-4. Enter the distance to the window, and tick what applies: a curtain, a radiator nearby, or a balcony above the window.
+4. Choose the window size (**Normal** or **Grosse Front**, a window front from floor to ceiling and several metres wide). Enter the distance to the window, and tick what applies: a curtain, a radiator nearby, or a balcony above the window.
 5. Tap **Platz speichern**. PlantHub calculates the light by itself.
 
-Under **Genauer, falls nötig** you can add more if you want: trees or houses that block the view, a plant lamp, how many pots fit, or your own light level.
+Under **Genauer, falls nötig** you can add more if you want: trees or houses that block the view, a plant lamp, how many pots fit, or your own brightness.
 
 <p align="center"><img src="docs/guide/place.png" width="240" alt="Form for a new place"></p>
 
@@ -221,7 +221,7 @@ PlantHub compares what a plant needs with the light at its spot, for every month
 
 **What fits here (Passt hierhin):** each place lists your own plants that would do better there, and separately a few ideas to buy.
 
-The light is an estimate from the direction, the distance and the path of the sun. Trees and buildings count only if you enter them. If you know better, set the light yourself in the form.
+The light is an estimate from the direction, the distance and the path of the sun. Trees and buildings count only if you enter them. If you know better, set the brightness yourself in the form. Your value counts for the brighter months; for the darker months, PlantHub uses one level less.
 
 Moved a plant without a suggestion? Change its place with the pencil.
 
@@ -331,7 +331,7 @@ Yes. The app starts with general values. After a few honest answers per plant, t
 It is probably outside the feeding months, or the plant is new, sick or freshly repotted. The plant's **Pflege** tab shows the reason for a pause and the next date.
 
 **Can I set different intervals for each month?**
-No, and you don't need to. The summer and winter values blend with the length of the day, and your answers correct the rest.
+No, and you don't need to. The two values blend with the length of the day, and your answers correct the rest.
 
 **A place far from a south window gets sun in winter but none in summer. Is that right?**
 Yes. The winter sun is low and shines deep into the room. The summer sun is high and only reaches the floor near the window. The day is still much brighter in summer right at the window.

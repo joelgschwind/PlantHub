@@ -12,8 +12,9 @@ WINTER_DAY, SUMMER_DAY = 10.25, 12.0  # hours of daylight: full winter below, fu
 
 GLASS = 0.7
 SKY_SHARE = 0.55       # part of the light that comes from the whole sky instead of straight from the sun
-WINDOW_TOP, PLANT_TOP = 2.2, 0.8  # metres
-HALF_WINDOW = 1.0      # half the width of an ordinary window plus some leaves, metres
+PLANT_TOP = 0.8  # metres
+# Upper edge, half the width, and the distance in metres at which the light of the sky has halved.
+ORDINARY, LARGE = (2.2, 1.0, 1.0), (2.4, 2.5, 2.0)
 VIEW = {0: (1.0, 0), 1: (0.7, 15), 2: (0.4, 35)}  # view: (share of sky left, sun hidden below this height)
 LAMP_PER_HOUR = 0.36   # an ordinary plant lamp, about 100 µmol per m² and second
 INDOOR_LEVELS = (0.7, 2.0, 4.2, 9.0)
@@ -57,9 +58,10 @@ def _open_sky(lat: float, n: int) -> float:
 
 
 @lru_cache(maxsize=2000)
-def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp):
+def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp, large):
     """Light sum and hours of possible direct sun for one day."""
     sky, hidden = VIEW[view]
+    top, half_width, reach = LARGE if large else ORDINARY
     roof = 50 if covered else 90  # a balcony above keeps out the high sun
     facing = DIRECTIONS.get(window)
     total = _open_sky(lat, n)
@@ -84,10 +86,10 @@ def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp):
             continue
         hit = strength * max(s, 0.8 * cos(radians(height)) * cos(side))
         floor += hit  # comes through the window and brightens the room, even if it misses the plant
-        if not outdoor and (WINDOW_TOP - PLANT_TOP) / tan(radians(height)) * cos(side) < distance / 100:
+        if not outdoor and (top - PLANT_TOP) / tan(radians(height)) * cos(side) < distance / 100:
             continue
         # The patch of sun is only as wide as the window and wanders past a plant further inside.
-        if not outdoor and distance / 100 * abs(tan(side)) > HALF_WINDOW:
+        if not outdoor and distance / 100 * abs(tan(side)) > half_width:
             continue
         sun += step
         # Leaves face partly up and partly towards the window.
@@ -99,7 +101,7 @@ def _month(lat, n, window, distance, curtain, outdoor, covered, view, lamp):
         return beam + diffuse, sun
     if facing is None:
         return lamp * LAMP_PER_HOUR, 0.0
-    light = GLASS * (0.5 if curtain else 1.0) * (0.7 * beam + (0.5 * diffuse + 0.25 * bounce) / (1 + (distance / 100) ** 2))
+    light = GLASS * (0.5 if curtain else 1.0) * (0.7 * beam + (0.5 * diffuse + 0.25 * bounce) / (1 + (distance / 100 / reach) ** 2))
     return light + lamp * LAMP_PER_HOUR, 0.0 if curtain else sun
 
 
@@ -107,13 +109,14 @@ def light_level(amount: float, outdoor: bool) -> int:
     return 1 + sum(amount >= limit for limit in (OUTDOOR_LEVELS if outdoor else INDOOR_LEVELS))
 
 
-def profile(lat, window, distance_cm=0, curtain=False, outdoor=False, covered=False, view=0, lamp=0.0):
+def profile(lat, window, distance_cm=0, curtain=False, outdoor=False, covered=False, view=0, lamp=0.0,
+            large=False):
     """Twelve months, each with `level` (1-5), `sun` (possible hours per day) and `summer` (is it growing time)."""
     out = []
     for m in range(1, 13):
         day = date(2027, m, 15)
         amount, sun = _month(round(lat, 1), day.timetuple().tm_yday, window, distance_cm or 0, bool(curtain),
-                             bool(outdoor), bool(covered), view or 0, lamp or 0.0)
+                             bool(outdoor), bool(covered), view or 0, lamp or 0.0, bool(large))
         out.append({"month": m, "level": light_level(amount, outdoor), "sun": round(sun * 2) / 2,
                     "summer": winter_weight(lat, day) < 0.5, "amount": round(amount, 1)})
     return out

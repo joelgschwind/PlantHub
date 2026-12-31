@@ -19,6 +19,12 @@ def winter_weight(day: date) -> float:
     return sun.winter_weight(where.current.lat, day)
 
 
+def season(growing=True, short=False) -> str:
+    """The growing months at home, or the darker rest. Empty when there is no such season."""
+    months = [m for m in range(1, 13) if (winter_weight(date(2027, m, 15)) < 0.5) == growing]
+    return month_span(months, short)
+
+
 def is_dormant(winter, day: date) -> bool:
     """Seasonal plants (no winter interval) are silent in the colder half of the blend."""
     return winter is None and winter_weight(day) >= 0.5
@@ -121,8 +127,8 @@ MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August"
           "November", "Dezember"]
 
 
-def month_span(months) -> str:
-    """[11, 12, 1, 2] -> "November bis Februar"."""
+def month_span(months, short=False) -> str:
+    """[11, 12, 1, 2] -> "November bis Februar", or "Nov–Feb"."""
     months = sorted(set(months))
     if len(months) in (0, 12):
         return "das ganze Jahr" if months else ""
@@ -134,6 +140,8 @@ def month_span(months) -> str:
             runs.append([m])
     if len(runs) > 1 and runs[0][0] == 1 and runs[-1][-1] == 12:
         runs[0] = runs.pop() + runs[0]
+    if short:
+        return ", ".join("–".join(dict.fromkeys((MONTHS[r[0] - 1][:3], MONTHS[r[-1] - 1][:3]))) for r in runs)
     return " und ".join(MONTHS[r[0] - 1] + (f" bis {MONTHS[r[-1] - 1]}" if len(r) > 1 else "") for r in runs)
 
 

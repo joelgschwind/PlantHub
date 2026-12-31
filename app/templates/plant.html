@@ -46,7 +46,7 @@
 <dt>Kategorie</dt><dd>{{ p.category }}</dd>
 <dt>Licht</dt><dd>{{ LIGHT.get(p.light_min, 'egal')|upfirst }} bis {{ LIGHT.get(p.light_max, 'egal') }}</dd>
 {% if p.min_temp is not none %}<dt>Kälteste Temperatur</dt><dd>{{ p.min_temp|num }} °C</dd>{% endif %}
-<dt>Giessabstand</dt><dd>Sommer {{ p.water_summer|round(1)|num }} Tage, Winter {{ (p.water_winter|round(1)|num ~ ' Tage') if p.water_winter else 'Pause' }}</dd>
+<dt>Giessabstand</dt><dd>{% if season(False) %}{{ season() }}: {{ p.water_summer|round(1)|num }} Tage<br>{{ season(False) }}: {{ (p.water_winter|round(1)|num ~ ' Tage') if p.water_winter else 'Pause' }}{% else %}{{ p.water_summer|round(1)|num }} Tage{% endif %}</dd>
 <dt>Topf</dt><dd>{{ (p.pot_cm|num ~ ' cm, ') if p.pot_cm }}{{ MATERIALS.get(p.pot_material, '') }}{{ ', kein Abflussloch' if not p.drainage }}</dd>
 {% if p.substrate %}<dt>Erde</dt><dd>{{ p.substrate }}</dd>{% endif %}
 {% if p.repotted_on %}<dt>Umgetopft</dt><dd>{{ p.repotted_on|day }}</dd>{% endif %}

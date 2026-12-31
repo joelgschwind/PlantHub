@@ -22,7 +22,8 @@ def web():
 
 
 WITHOUT_V3 = ("ALTER TABLE places DROP COLUMN view; ALTER TABLE places DROP COLUMN lamp_hours;"
-              "ALTER TABLE places DROP COLUMN capacity; ALTER TABLE plants DROP COLUMN moved_on; DROP TABLE dismissed;")
+              "ALTER TABLE places DROP COLUMN capacity; ALTER TABLE plants DROP COLUMN moved_on; DROP TABLE dismissed;"
+              "ALTER TABLE places DROP COLUMN large_window;")
 
 
 def jpeg(size=(2400, 1800)):
@@ -111,7 +112,7 @@ def test_saving_the_edit_form_unchanged_changes_nothing(web):
 
 def test_places_and_trip(web):
     r = web.post("/plaetze", data={"name": "Balkon", "outdoor": "1", "window": "S", "covered": "1"})
-    assert "Meist hell" in r.text and "regengeschützt" in web.get("/plaetze").text
+    assert "Direkte Sonne" in r.text and "regengeschützt" in web.get("/plaetze").text
     new_plant(web)
     from app.clock import today
     from datetime import timedelta

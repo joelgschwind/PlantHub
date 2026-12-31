@@ -102,7 +102,7 @@ def f_months(text):
 templates.env.filters.update(day=f_day, rel=f_rel, num=f_num, months=f_months,
                              upfirst=lambda t: t[:1].upper() + t[1:],
                              weekday=lambda d: DAYS[as_date(d).weekday()])
-templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, VIEWS=VIEWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS, MONTH_NAMES=MONTH_NAMES,
+templates.env.globals.update(MATERIALS=MATERIALS, WINDOWS=WINDOWS, VIEWS=VIEWS, LIGHT=care.LIGHT_LABELS, MONTHS=MONTHS, MONTH_NAMES=MONTH_NAMES, season=care.season,
                              READINGS=READINGS, today=today, interval_now=sv.interval_now,
                              soil_test=soil_test, level=level, DAYS=DAYS,
                              version=int((HERE / "static/style.css").stat().st_mtime))
@@ -505,8 +505,8 @@ async def save_plant(request: Request, pid: int, con=CON):
         status=text("status") if text("status") in ("gesund", "krank") else "gesund",
         acquired_on=iso("acquired_on", "Kaufdatum"), acquired_from=text("acquired_from"),
         repotted_on=iso("repotted_on", "Umtopfdatum"), note=text("note"))
-    summer = number(text("water_summer"), "Abstand im Sommer", 1, 365)
-    winter = number(text("water_winter"), "Abstand im Winter", 1, 365)
+    summer = number(text("water_summer"), "Giessabstand", 1, 365)
+    winter = number(text("water_winter"), "Giessabstand", 1, 365)
     sv.update_plant(con, pid, values, summer, winter)
     return back(request, "Gespeichert.", f"/pflanzen/{pid}")
 
@@ -763,12 +763,10 @@ def place_page(request: Request, lid: int, con=CON):
     months = sv.light_profile(pl)
     own, ideas = sv.fits_here(con, pl)
     here = [(p, bool(sv.spot_check(con, p)[0])) for p in sv.plants(con) if p["place_id"] == lid]
-    june, december = months[5]["sun"], months[11]["sun"]
-    summer, winter = (june, december) if where.current.lat >= 0 else (december, june)
-    if where.current.tropical:
-        summer, winter = max(june, december), None
+    sunny = [x["month"] for x in months if x["sun"] >= 0.5]
+    deep = not pl["outdoor"] and sunny and not any(x["summer"] and x["sun"] >= 0.5 for x in months)
     return page(request, "place.html", con, nav="more", pl=pl, months=months, here=here, own=own, ideas=ideas,
-                summer=summer, winter=winter, full=pl["capacity"] is not None and len(here) >= pl["capacity"],
+                sunny=care.month_span(sunny), deep=deep, full=pl["capacity"] is not None and len(here) >= pl["capacity"],
                 town=where.current.name, cats=sv.CATS)
 
 
@@ -782,7 +780,7 @@ def save_place(request: Request, name: str = Form(""), room: str = Form(""), lid
                outdoor: str = Form(""), covered: str = Form(""), window: str = Form("-"),
                distance_cm: str = Form(""), curtain: str = Form(""), light: str = Form(""),
                heater: str = Form(""), min_temp: str = Form(""), note: str = Form(""), view: str = Form("0"),
-               lamp_hours: str = Form(""), capacity: str = Form(""), con=CON):
+               lamp_hours: str = Form(""), capacity: str = Form(""), large_window: str = Form(""), con=CON):
     if not name.strip():
         raise sv.UserError("Bitte einen Namen für den Platz eingeben.")
     out, manual = outdoor == "1", whole(light, "Licht", 1, 5)
@@ -793,6 +791,7 @@ def save_place(request: Request, name: str = Form(""), room: str = Form(""), lid
                   min_temp=None if out else number(min_temp, "Temperatur", -40, 30), note=note.strip(),
                   view=whole(view, "Sicht", 0, 2) or 0, capacity=whole(capacity, "Anzahl Töpfe", 1, 500),
                   lamp_hours=0 if out else number(lamp_hours, "Pflanzenlampe", 0, 24) or 0,
+                  large_window=int(not out and window in WINDOWS and window != "-" and large_window == "1"),
                   light=manual or 1, light_auto=int(manual is None))
     if manual is None:
         values["light"] = sun.main_level(sv.light_profile(values))
@@ -851,11 +850,11 @@ async def save_category(request: Request, cid: int, con=CON):
     f = await request.form()
     text = lambda k: str(f.get(k) or "").strip()
     old = db.one(con, "SELECT * FROM categories WHERE id=?", cid)
-    summer = number(text("water_summer"), "Abstand im Sommer", 1, 365)
+    summer = number(text("water_summer"), "Giessabstand", 1, 365)
     if not old or not text("name") or not text("rule") or not summer:
-        raise sv.UserError("Name, Giessregel und Abstand im Sommer sind nötig.")
+        raise sv.UserError("Name, Giessregel und der erste Giessabstand sind nötig.")
     values = dict(name=text("name")[:60], icon=text("icon")[:4] or "🌱", examples=text("examples"), rule=text("rule"),
-                  water_summer=summer, water_winter=number(text("water_winter"), "Abstand im Winter", 1, 365),
+                  water_summer=summer, water_winter=number(text("water_winter"), "Giessabstand", 1, 365),
                   light_min=whole(text("light_min"), "Licht", 1, 5), light_max=whole(text("light_max"), "Licht", 1, 5),
                   min_temp=number(text("min_temp"), "Temperatur", -40, 30), feed_text=text("feed_text"),
                   feed_days=whole(text("feed_days"), "Düngen", 1, 730), feed_months=months_field(f.getlist("feed_months")),

@@ -330,3 +330,13 @@ def test_ideas_fit_the_place_and_are_varied(con, summer):
     assert not {s["category"] for s in ideas} & sv.NOT_INSIDE
     outside = dict(db.one(con, "SELECT * FROM places WHERE id=?", window(con, "S", outdoor=1)))
     assert {s["category"] for s in sv.fits_here(con, outside)[1]} <= sv.OUTSIDE
+
+
+def test_level_by_hand_counts_for_the_growing_months(con, summer):
+    sv.set_location(con, BASEL)
+    pl = dict(db.one(con, "SELECT * FROM places WHERE id=?", window(con, "S", distance_cm=400, light=4, light_auto=0)))
+    assert [m["level"] for m in sv.light_profile(pl)] == [3, 3, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3]
+    sv.set_location(con, SYDNEY)
+    assert [m["level"] for m in sv.light_profile(pl)] == [4, 4, 4, 4, 3, 3, 3, 3, 4, 4, 4, 4]
+    sv.set_location(con, {"name": "Singapur", "lat": 1.35, "lon": 103.8})
+    assert {m["level"] for m in sv.light_profile(pl)} == {4}

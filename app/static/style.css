@@ -57,8 +57,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-weight:600;font-siz
 .months{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.months legend,.segment legend{float:left;grid-column:1/-1}.months label,.segment label{position:relative}
 .months span,.segment span{display:grid;place-items:center;min-height:44px;border-radius:12px;background:var(--mist);color:var(--soft);cursor:pointer}.segment span{min-height:50px}
 .months input:checked+span,.segment input:checked+span{background:var(--leaf);color:var(--on-leaf)}
-.segment{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-form[data-outside="1"] .indoor,form[data-outside="0"] .outdoor{display:none!important}
+.segment .note{grid-column:1/-1}.segment{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+form[data-window="-"] .haswindow,form[data-outside="1"] .indoor,form[data-outside="0"] .outdoor{display:none!important}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:3px 20px}.chips legend{float:left}.chips button{flex:none;min-height:44px;padding:8px 16px;font-size:15px}.chips [aria-pressed=true]{background:var(--leaf);color:var(--on-leaf)}
 fieldset.chips{flex-wrap:wrap;margin:0;padding:0;overflow:visible}fieldset.chips legend{width:100%}
 .bar{position:sticky;bottom:calc(var(--bottom) + 84px);z-index:3;display:flex;gap:10px;margin-top:24px;padding:6px;border-radius:32px;background:color-mix(in srgb,var(--page) 80%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}.bar .primary{flex:1}

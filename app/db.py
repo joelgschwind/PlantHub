@@ -78,6 +78,8 @@ ALTER TABLE places ADD COLUMN lamp_hours REAL DEFAULT 0;
 ALTER TABLE places ADD COLUMN capacity INTEGER;
 ALTER TABLE plants ADD COLUMN moved_on TEXT;
 CREATE TABLE dismissed (key TEXT PRIMARY KEY);
+""", """
+ALTER TABLE places ADD COLUMN large_window INTEGER DEFAULT 0;
 """]
 
 

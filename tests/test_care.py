@@ -142,6 +142,15 @@ def test_months_do_not_jump_up_and_down():
         assert flips <= 4, (w, d, large, levels)  # at most a high in summer and one in winter
 
 
+def test_no_month_stands_alone():
+    from itertools import product
+    shelf = sun.profile(47.52, "S", 500, large=True)
+    assert care.light_text(shelf) == "Halbschattig, Oktober bis März schattig"
+    for lat, w, d, large in product((BASEL, 60, 30, SINGAPORE, SYDNEY), sun.DIRECTIONS, range(0, 601, 25), (0, 1)):
+        x = [m["level"] for m in sun.profile(lat, w, d, large=large)]
+        assert not any(x[i - 1] == x[(i + 1) % 12] != x[i] for i in range(12)), (lat, w, d, large, x)
+
+
 def test_light_in_words():
     months = [{"month": m, "summer": 3 <= m <= 9, "level": 1 if m in (11, 12, 1) else 2} for m in range(1, 13)]
     assert care.light_text(months) == "Halbschattig, November bis Januar schattig"

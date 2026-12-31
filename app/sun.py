@@ -126,6 +126,11 @@ def profile(lat, window, distance_cm=0, curtain=False, outdoor=False, covered=Fa
     for m in out:
         if main in (light_level(m["amount"] * (1 + MARGIN), outdoor), light_level(m["amount"] * (1 - MARGIN), outdoor)):
             m["level"] = main
+    # A single month that differs from both neighbours is an accident of the estimate, not a season.
+    for _ in range(3):  # a second round is needed when several months alternate
+        levels = [m["level"] for m in out]
+        for i, m in enumerate(out):
+            m["level"] = sorted((levels[i - 1], levels[i], levels[(i + 1) % 12]))[1]
     return out
 
 
